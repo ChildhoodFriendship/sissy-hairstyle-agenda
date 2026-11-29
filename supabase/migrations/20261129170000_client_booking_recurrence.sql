@@ -1,14 +1,16 @@
 -- Store an optional booking-recurrence preference on each client.
 -- This records cadence and day only; it does not create appointments.
 -- Apply after the core agenda migration in the intended Supabase project.
-begin;
-set local lock_timeout = '5s';
-
 do $$
 declare
   has_recurrence_frequency boolean;
   has_recurrence_day boolean;
+  actual_constraint_definition text;
+  expected_constraint_definition text;
+  actual_constraint_validated boolean;
 begin
+  perform pg_catalog.set_config('lock_timeout', '5s', true);
+
   if to_regclass('public.clients') is null then
     raise exception 'Expected public.clients; apply the core agenda migration first';
   end if;
@@ -82,35 +84,27 @@ begin
   ) then
     raise exception 'Existing client recurrence columns have unexpected types';
   end if;
-end;
-$$;
 
-alter table public.clients
-  add column if not exists recurrence_frequency text,
-  add column if not exists recurrence_day smallint;
+  alter table public.clients
+    add column if not exists recurrence_frequency text,
+    add column if not exists recurrence_day smallint;
 
-create temporary table client_recurrence_expected_constraint (
-  recurrence_frequency text,
-  recurrence_day smallint,
-  constraint clients_recurrence_fields_check check (
-    (recurrence_frequency is null and recurrence_day is null)
-    or (
-      recurrence_frequency is not null
-      and recurrence_day is not null
-      and (
-        (recurrence_frequency = 'weekly' and recurrence_day between 1 and 7)
-        or (recurrence_frequency = 'monthly' and recurrence_day between 1 and 31)
+  create temporary table client_recurrence_expected_constraint (
+    recurrence_frequency text,
+    recurrence_day smallint,
+    constraint clients_recurrence_fields_check check (
+      (recurrence_frequency is null and recurrence_day is null)
+      or (
+        recurrence_frequency is not null
+        and recurrence_day is not null
+        and (
+          (recurrence_frequency = 'weekly' and recurrence_day between 1 and 7)
+          or (recurrence_frequency = 'monthly' and recurrence_day between 1 and 31)
+        )
       )
     )
-  )
-) on commit drop;
+  );
 
-do $$
-declare
-  actual_constraint_definition text;
-  expected_constraint_definition text;
-  actual_constraint_validated boolean;
-begin
   select pg_catalog.pg_get_constraintdef(c.oid)
   into expected_constraint_definition
   from pg_catalog.pg_constraint c
@@ -144,12 +138,13 @@ begin
       or actual_constraint_validated is distinct from true then
     raise exception 'Existing clients_recurrence_fields_check has an unexpected or unvalidated definition';
   end if;
+
+  drop table pg_temp.client_recurrence_expected_constraint;
+
+  comment on column public.clients.recurrence_frequency is
+    'Optional client booking preference: weekly or monthly; does not generate appointments.';
+  comment on column public.clients.recurrence_day is
+    'ISO weekday (1 Monday–7 Sunday) for weekly preferences, or calendar day (1–31) for monthly preferences.';
+
 end;
 $$;
-
-comment on column public.clients.recurrence_frequency is
-  'Optional client booking preference: weekly or monthly; does not generate appointments.';
-comment on column public.clients.recurrence_day is
-  'ISO weekday (1 Monday–7 Sunday) for weekly preferences, or calendar day (1–31) for monthly preferences.';
-
-commit;
