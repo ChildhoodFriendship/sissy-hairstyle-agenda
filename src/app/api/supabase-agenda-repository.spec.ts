@@ -19,6 +19,44 @@ describe('SupabaseAgendaRepository employee archival', () => {
   });
 });
 
+describe('SupabaseAgendaRepository contact import', () => {
+  it('inserts only imported first name, last name, and phone', async () => {
+    const row = {
+      id: 'client-1',
+      first_name: 'Ada',
+      last_name: 'Lovelace',
+      phone: '+393331234567',
+      whatsapp_consent: false,
+      notes: '',
+      created_at: '2026-11-29T10:00:00.000Z',
+    };
+    const query = {
+      insert: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: row, error: null }),
+    };
+    const from = vi.fn().mockReturnValue(query);
+    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
+    const repository = TestBed.inject(SupabaseAgendaRepository) as SupabaseAgendaRepository & {
+      createImportedClient(contact: { firstName: string; lastName: string; phone: string }): Promise<unknown>;
+    };
+
+    await expect(repository.createImportedClient({
+      firstName: 'Ada', lastName: 'Lovelace', phone: '+393331234567',
+    })).resolves.toMatchObject({
+      id: 'client-1', firstName: 'Ada', lastName: 'Lovelace', phone: '+393331234567',
+      whatsappConsent: false, notes: '',
+    });
+
+    expect(from).toHaveBeenCalledWith('clients');
+    expect(query.insert).toHaveBeenCalledWith({
+      first_name: 'Ada', last_name: 'Lovelace', phone: '+393331234567',
+    });
+    expect(query.select).toHaveBeenCalledWith('*');
+    expect(query.single).toHaveBeenCalledOnce();
+  });
+});
+
 describe('SupabaseAgendaRepository salon services', () => {
   it('loads service names from the owner-scoped Supabase table', async () => {
     const query = {

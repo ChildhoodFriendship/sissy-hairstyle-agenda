@@ -167,6 +167,26 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     if (error) throw error;
   }
 
+  async createImportedClient(contact: Pick<Client, 'firstName' | 'lastName' | 'phone'>): Promise<Client> {
+    const { data, error } = await this.requireClient().from('clients').insert({
+      first_name: contact.firstName,
+      last_name: contact.lastName,
+      phone: contact.phone,
+    }).select('*').single();
+    if (error) throw error;
+    const row = data as ClientRow;
+    return {
+      id: row.id,
+      name: [row.first_name, row.last_name].filter(Boolean).join(' '),
+      firstName: row.first_name,
+      lastName: row.last_name,
+      phone: row.phone,
+      whatsappConsent: row.whatsapp_consent,
+      notes: row.notes,
+      createdAt: row.created_at,
+    };
+  }
+
   override async deleteClient(id: string): Promise<void> {
     const { error } = await this.requireClient().from('clients').delete().eq('id', id);
     if (error) throw error;

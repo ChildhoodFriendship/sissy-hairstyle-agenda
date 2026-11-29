@@ -8,6 +8,8 @@ import type { Appointment, Client, Employee } from '../../library/models';
 describe('Dashboard', () => {
   let savedClient: Client | undefined;
   let saveClientCalls = 0;
+  let importedClientPayload: { firstName: string; lastName: string; phone: string } | undefined;
+  let createImportedClientCalls = 0;
   let savedAppointment: Appointment | undefined;
   let savedAppointmentOptions: AppointmentWriteOptions | undefined;
   let appointmentRows: Appointment[] = [];
@@ -41,6 +43,8 @@ describe('Dashboard', () => {
     sessionStorage.clear();
     savedClient = undefined;
     saveClientCalls = 0;
+    importedClientPayload = undefined;
+    createImportedClientCalls = 0;
     savedAppointment = undefined;
     savedAppointmentOptions = undefined;
     appointmentRows = [];
@@ -93,6 +97,18 @@ describe('Dashboard', () => {
             }
             savedClient = client;
             if (clientSaveGate) await clientSaveGate;
+          },
+          createImportedClient: async (contact: { firstName: string; lastName: string; phone: string }): Promise<Client> => {
+            createImportedClientCalls += 1;
+            importedClientPayload = contact;
+            return {
+              id: `imported-client-${createImportedClientCalls}`,
+              name: `${contact.firstName} ${contact.lastName}`,
+              ...contact,
+              whatsappConsent: false,
+              notes: '',
+              createdAt: '2026-11-29T10:00:00.000Z',
+            };
           },
           saveAppointment: async (appointment: Appointment, options?: AppointmentWriteOptions) => {
             appointmentWriteAttempts.push({ appointment, options });
@@ -839,6 +855,78 @@ describe('Dashboard', () => {
     nameButton.click();
     fixture.detectChanges();
     expect(editor.value).toContain('{nome}');
+  });
+
+  it('imports a vCard contact into the directory without importing WhatsApp consent', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance as unknown as {
+      view: { set(value: string): void };
+      openContactImport(): void;
+      readContactFiles(event: Event): Promise<void>;
+      saveContactImports(): Promise<void>;
+    };
+    component.view.set('clients');
+    fixture.detectChanges();
+
+    const importButton = [...fixture.nativeElement.querySelectorAll('button')]
+      .find((button: HTMLButtonElement) => button.textContent?.includes('Importa contatti')) as HTMLButtonElement;
+    expect(importButton).toBeTruthy();
+    const input = fixture.nativeElement.querySelector('input[type="file"][accept*=".vcf"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    component.openContactImport();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')?.textContent).toContain('Esporta');
+    const file = {
+      name: 'contatti.vcf',
+      text: async () => [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'N:Bianchi;Grace;;;',
+        'FN:Grace Bianchi',
+        'TEL;TYPE=CELL:+39 333 7654321',
+        'END:VCARD',
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'N:Bianchi;Grace;;;',
+        'FN:Grace Bianchi duplicate',
+        'TEL;TYPE=CELL:+39 333 7654321',
+        'END:VCARD',
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'N:Rossi;Paola;;;',
+        'FN:Paola Rossi',
+        'END:VCARD',
+      ].join(String.fromCharCode(13, 10)),
+    } as File;
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+
+    await component.readContactFiles({ currentTarget: input } as unknown as Event);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')?.textContent).toContain('Grace Bianchi');
+    expect(fixture.nativeElement.querySelectorAll('.contact-import-row')).toHaveLength(3);
+    expect(fixture.nativeElement.textContent).toContain('Numero già presente in rubrica o duplicato nel file.');
+    expect(fixture.nativeElement.textContent).toContain('Telefono non disponibile');
+    const firstCheckbox = fixture.nativeElement.querySelector('.contact-import-row input[type="checkbox"]') as HTMLInputElement;
+    expect(firstCheckbox.checked).toBe(true);
+    firstCheckbox.checked = false;
+    firstCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('0 selezionati · 3 nel file');
+    firstCheckbox.checked = true;
+    firstCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('1 selezionati · 3 nel file');
+
+    await component.saveContactImports();
+    expect(createImportedClientCalls).toBe(1);
+    expect(saveClientCalls).toBe(0);
+    expect(importedClientPayload).toEqual({
+      firstName: 'Grace',
+      lastName: 'Bianchi',
+      phone: '+393337654321',
+    });
   });
 
   it('shows the employee screen and only asks for first and last name', async () => {

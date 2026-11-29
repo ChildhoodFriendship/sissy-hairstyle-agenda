@@ -10,6 +10,18 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-11-29 — web vCard contact import
+
+- Completed the browser-side vCard preview/import flow for selected valid contacts, duplicate phone handling, and invalid-record review. The import writes only first name, last name, and phone; database defaults supply the remaining client fields, including false WhatsApp consent.
+- The existing `public.clients` definition already contains these fields and defaults, so no SQL migration/query was added. This is a repository-schema conclusion and does not establish the live client schema; the separately supplied appointment catalog result is recorded below.
+- Corrected the import checkbox sizing against the dialog's general input styles and regenerated `docs/manual/user-manual-it.md` from the marked Wiki source block.
+- Verification: the focused VCF parser, dashboard import, and repository insert selection passed (6 tests across 3 test files); `npm run build` passed with the dashboard in a lazy chunk; `npm run validate-wiki`, manual `--check`, and `git diff --check` passed. Node.js v23.11.0 emitted its non-LTS warning. Browser rendering remains unverified.
+
+### 2026-11-29 — read-only appointment migration audit
+
+- A user-supplied catalog-only result matched the appointment-duration migration: both columns, defaults, nullability and three checks were reported; RLS was enabled on appointments, employees and daily work schedules with the expected owner policies; all three expected appointment triggers were enabled for normal writes and referenced matching function definitions; `appointments_owner_confirmed_assignee_idx` was absent.
+- The result reported database `postgres` and role `postgres` but did not include the project ref. The target database identity therefore remains unverified against the application/dashboard project. No SQL, migration, deployment or live behavior test was performed.
+
 ### 2026-11-25 — appointment duration and overlap preparation
 
 - Added explicit appointment end-time selection (30–720 minutes), interval display, same-person overlap warning/confirmation, and source tests. Added a guarded one-time SQL migration to persist duration, preserve the three-per-start capacity, validate full-shift coverage, and reject unacknowledged overlaps under transaction locks. At preparation time, the migration and matching `.txt` copy had not been applied to Supabase.
