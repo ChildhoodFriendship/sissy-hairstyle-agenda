@@ -84,6 +84,8 @@
 .client-info b, .client-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .client-info b { font-size: 12px; font-weight: 600; }
 .client-info span { margin-top: 3px; color: var(--muted); font-size: 10px; }
+.client-info .client-recurrence { display: block; margin-top: 4px; color: var(--accent); font-size: 10px; font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; }
+.client-recurrence-fields { align-items: start; }
 .consent-pill.yes { background: #E9F4ED; color: #34734D; }
 .workspace.dark .consent-pill.yes { background: #20372A; color: #9BD0AE; }
 .client-count { color: var(--muted); font-size: 10px; white-space: nowrap; }

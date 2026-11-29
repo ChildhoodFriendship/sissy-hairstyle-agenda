@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LocalStorageRepository } from './local-storage-repository';
 import { SupabaseAgendaRepository } from './supabase-agenda-repository';
 import { SUPABASE_CLIENT } from './supabase-client';
+import type { Client } from '../library/models';
 
 describe('SupabaseAgendaRepository employee archival', () => {
   it('marks an employee inactive instead of deleting the row', async () => {
@@ -54,6 +55,97 @@ describe('SupabaseAgendaRepository contact import', () => {
     });
     expect(query.select).toHaveBeenCalledWith('*');
     expect(query.single).toHaveBeenCalledOnce();
+  });
+});
+
+describe('SupabaseAgendaRepository client recurrence', () => {
+  it('maps stored weekly and monthly recurrence preferences when listing clients', async () => {
+    const rows = [
+      {
+        id: 'client-weekly', first_name: 'Ada', last_name: 'Lovelace', phone: '+393****4567',
+        whatsapp_consent: false, notes: '', created_at: '2026-01-01T00:00:00.000Z',
+        recurrence_frequency: 'weekly', recurrence_day: 1,
+      },
+      {
+        id: 'client-monthly', first_name: 'Grace', last_name: 'Hopper', phone: '+393****7654',
+        whatsapp_consent: false, notes: '', created_at: '2026-01-02T00:00:00.000Z',
+        recurrence_frequency: 'monthly', recurrence_day: 31,
+      },
+    ];
+    const range = vi.fn().mockResolvedValue({ data: rows, error: null, count: rows.length });
+    const query = { select: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), range };
+    const from = vi.fn().mockReturnValue(query);
+    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
+
+    const clients = await TestBed.inject(SupabaseAgendaRepository).listClients();
+
+    expect(clients.map((client) => client.recurrence)).toEqual([
+      { frequency: 'weekly', day: 1 }, { frequency: 'monthly', day: 31 },
+    ]);
+  });
+
+  it('rejects malformed recurrence values returned by the database', async () => {
+    const rows = [{
+      id: 'client-invalid', first_name: 'Ada', last_name: 'Lovelace', phone: '+393****4567',
+      whatsapp_consent: false, notes: '', created_at: '2026-01-01T00:00:00.000Z',
+      recurrence_frequency: 'weekly', recurrence_day: 8,
+    }];
+    const range = vi.fn().mockResolvedValue({ data: rows, error: null, count: rows.length });
+    const query = { select: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), range };
+    const from = vi.fn().mockReturnValue(query);
+    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
+
+    await expect(TestBed.inject(SupabaseAgendaRepository).listClients())
+      .rejects.toThrow('Invalid client recurrence data returned from Supabase.');
+  });
+
+  it('writes recurrence values and clears them without sending optional columns for legacy saves', async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn().mockReturnValue({ upsert });
+    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
+    const repository = TestBed.inject(SupabaseAgendaRepository);
+    const base: Client = {
+      id: 'client-1', name: 'Ada Lovelace', firstName: 'Ada', lastName: 'Lovelace', phone: '+393****4567',
+      whatsappConsent: false, notes: '', createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    await repository.saveClient({ ...base, recurrence: { frequency: 'weekly', day: 1 } });
+    await repository.saveClient({ ...base, id: 'client-2', recurrence: null });
+    await repository.saveClient({ ...base, id: 'client-3' });
+
+    const payloads = upsert.mock.calls.map(([payload]) => payload as Record<string, unknown>);
+    expect(payloads[0]).toMatchObject({ recurrence_frequency: 'weekly', recurrence_day: 1 });
+    expect(payloads[1]).toMatchObject({ recurrence_frequency: null, recurrence_day: null });
+    expect(payloads[2]).not.toHaveProperty('recurrence_frequency');
+    expect(payloads[2]).not.toHaveProperty('recurrence_day');
+  });
+
+  it('identifies missing recurrence columns when saving a recurring client', async () => {
+    const upsert = vi.fn().mockResolvedValue({
+      error: { code: 'PGRST204', message: "Could not find the 'recurrence_frequency' column of 'clients' in the schema cache" },
+    });
+    const from = vi.fn().mockReturnValue({ upsert });
+    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
+
+    await expect(TestBed.inject(SupabaseAgendaRepository).saveClient({
+      id: 'client-1', name: 'Ada Lovelace', firstName: 'Ada', lastName: 'Lovelace', phone: '+393****4567',
+      whatsappConsent: false, notes: '', createdAt: '2026-01-01T00:00:00.000Z',
+      recurrence: { frequency: 'weekly', day: 1 },
+    })).rejects.toMatchObject({ code: 'CLIENT_RECURRENCE_MIGRATION_REQUIRED' });
+  });
+
+  it('identifies PostgreSQL undefined-column errors for recurrence saves', async () => {
+    const upsert = vi.fn().mockResolvedValue({
+      error: { code: '42703', message: 'column recurrence_day of relation clients does not exist' },
+    });
+    const from = vi.fn().mockReturnValue({ upsert });
+    TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
+
+    await expect(TestBed.inject(SupabaseAgendaRepository).saveClient({
+      id: 'client-1', name: 'Ada Lovelace', firstName: 'Ada', lastName: 'Lovelace', phone: '+393****4567',
+      whatsappConsent: false, notes: '', createdAt: '2026-01-01T00:00:00.000Z',
+      recurrence: { frequency: 'monthly', day: 31 },
+    })).rejects.toMatchObject({ code: 'CLIENT_RECURRENCE_MIGRATION_REQUIRED' });
   });
 });
 

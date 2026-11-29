@@ -109,7 +109,7 @@ La schermata **Clienti** contiene i contatti visibili nella rubrica. Puoi cercar
 #### Gestire la rubrica
 
 1. Apri **Clienti** e scegli **Aggiungi cliente**.
-2. Inserisci nome, cognome e telefono; aggiungi eventuali note e salva.
+2. Inserisci nome, cognome e telefono; aggiungi eventuali note e, se la cliente prenota con regolarità, seleziona **Cliente con prenotazione ricorrente**, scegli la frequenza e indica il giorno.
 3. Usa **Modifica** per aggiornare un contatto. Per rimuoverlo, scegli **Elimina** e conferma nella finestra che appare in alto.
 4. Per iniziare un appuntamento con i dati di una cliente, usa l’icona dell’agenda nella sua riga.
 
@@ -123,6 +123,8 @@ La schermata **Clienti** contiene i contatti visibili nella rubrica. Puoi cercar
 Il file vCard viene letto nel browser sul dispositivo. Nel database vengono inviati solo nome, cognome e telefono dei contatti selezionati; se un salvataggio fallisce, puoi correggere il problema e riprovare dalla stessa anteprima.
 
 Inserisci il numero italiano senza prefisso `+39`: il prefisso non appare nel campo o nell’elenco, ma viene conservato nei dati. Numeri non validi o con un prefisso internazionale diverso non possono essere salvati. La cancellazione del contatto non elimina gli appuntamenti, che conservano i dati registrati al momento della prenotazione.
+
+La ricorrenza è una preferenza informativa della cliente e non crea appuntamenti automaticamente. Per la frequenza settimanale scegli un giorno da lunedì a domenica; per quella mensile scegli un giorno da 1 a 31. Nei mesi che non contengono il giorno indicato, l’app non calcola né crea una data alternativa.
 
 ### 5.3 Dipendenti
 

@@ -7,7 +7,7 @@ import { it } from '../../../bundle/it';
 import { AuthService } from '../../api/auth.service';
 import { SupabaseAgendaRepository } from '../../api/supabase-agenda-repository';
 import type { AppointmentOverlapAcknowledgement } from '../../api/repositories';
-import type { Appointment, Client, Employee, SalonSettings } from '../../library/models';
+import type { Appointment, Client, ClientRecurrence, ClientRecurrenceFrequency, Employee, SalonSettings } from '../../library/models';
 import { DEFAULT_APPOINTMENT_DURATION_MINUTES, MAX_APPOINTMENT_DURATION_MINUTES, addMinutesToTime, appointmentDurationFromTimes, appointmentDurationMinutes, findAppointmentOverlaps, formatAppointmentTimeRange, isAppointmentSlotAtCapacity, normalizePhoneNumber, phoneForDisplay, renderMessageTemplate } from '../../library/domain-utils';
 import { DATABASE_LIMITS, databaseConstraintMessage, isUniqueConstraintViolation, validateAppointmentDuration, validateAppointmentTime, validateName, validateServiceName, validateWorkSlots } from '../../library/database-constraints';
 import { initialDarkMode, saveThemePreference, syncThemeColor } from '../../library/theme';
@@ -105,7 +105,7 @@ type ContactImportRow = VCardContact & { id: number; rawPhone: string; selected:
           <section class="page-heading clients-heading" animate.enter="ui-fade-in"><h1>Clienti</h1><div class="client-actions"><label class="search"><span>⌕</span><input type="search" placeholder="Cerca per nome o telefono" [ngModel]="clientSearch()" (ngModelChange)="clientSearch.set($event)" /></label><button class="secondary" type="button" (click)="openContactImport()">Importa contatti</button><button class="primary" type="button" (click)="addClient()"><img [class.inverted]="!darkMode()" src="/assets/add.svg" alt="" aria-hidden="true" />Aggiungi cliente</button></div></section>
           <section class="stats" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><article><span>CLIENTI</span><strong>{{ clients().length }}</strong><small>contatti in rubrica</small></article><article><span>CONSENSO WHATSAPP</span><strong>{{ consentingClients().length }}</strong><small>consenso registrato</small></article></section>
           <section class="agenda-card" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><div class="card-title"><div><p class="eyebrow">RUBRICA</p><h2>I tuoi clienti</h2></div></div>
-            @if(filteredClients().length){<div class="client-list" animate.enter="ui-fade-in" animate.leave="ui-fade-out">@for(client of filteredClients();track client.id;let index=$index){<article class="client-row" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [style.--ui-enter-delay]="(index < 5 ? index * 28 : 112) + 'ms'"><span class="client-avatar">{{ initials(client.name) }}</span><div class="client-info"><b>{{ client.name }}</b><span>{{ phoneForDisplay(client.phone) }}</span></div><span class="consent-pill" [class.yes]="client.whatsappConsent">{{ client.whatsappConsent?'Consenso WhatsApp':'Nessun consenso' }}</span><span class="client-count">{{ clientAppointments(client.id) }} app.</span><div class="client-row-actions"><button class="text-button appointment-action" type="button" [attr.aria-label]="'Crea appuntamento per '+client.name" (click)="startAppointment(client)"><img [class.inverted]="darkMode()" src="/assets/agenda.svg" alt="" aria-hidden="true" /></button><button class="text-button" [attr.aria-label]="'Modifica cliente '+client.name" (click)="editClient(client)">Modifica</button><button class="text-button danger" (click)="removeClient(client)">Elimina</button></div></article>}</div>}
+            @if(filteredClients().length){<div class="client-list" animate.enter="ui-fade-in" animate.leave="ui-fade-out">@for(client of filteredClients();track client.id;let index=$index){<article class="client-row" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [style.--ui-enter-delay]="(index < 5 ? index * 28 : 112) + 'ms'"><span class="client-avatar">{{ initials(client.name) }}</span><div class="client-info"><b>{{ client.name }}</b><span>{{ phoneForDisplay(client.phone) }}</span>@if(client.recurrence; as recurrence){<small class="client-recurrence">{{ clientRecurrenceLabel(recurrence) }}</small>}</div><span class="consent-pill" [class.yes]="client.whatsappConsent">{{ client.whatsappConsent?'Consenso WhatsApp':'Nessun consenso' }}</span><span class="client-count">{{ clientAppointments(client.id) }} app.</span><div class="client-row-actions"><button class="text-button appointment-action" type="button" [attr.aria-label]="'Crea appuntamento per '+client.name" (click)="startAppointment(client)"><img [class.inverted]="darkMode()" src="/assets/agenda.svg" alt="" aria-hidden="true" /></button><button class="text-button" [attr.aria-label]="'Modifica cliente '+client.name" (click)="editClient(client)">Modifica</button><button class="text-button danger" (click)="removeClient(client)">Elimina</button></div></article>}</div>}
             @else{<div class="empty" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><span class="empty-art">♙</span><h3>{{ clients().length ? 'Nessuna cliente trovata' : 'La rubrica è ancora vuota' }}</h3><p>Aggiungi una cliente per ritrovarla rapidamente quando crei un appuntamento.</p><button class="secondary" (click)="addClient()">＋ Aggiungi cliente</button></div>}
           </section>
         }
@@ -147,7 +147,7 @@ type ContactImportRow = VCardContact & { id: number; rawPhone: string; selected:
       <label>Servizio<select name="service" [(ngModel)]="draft.service"><option value="">Nessun servizio indicato</option>@for(service of settingsDraft.services;track service){<option [value]="service">{{ service }}</option>}</select></label><label>Note<textarea name="notes" rows="3" [(ngModel)]="draft.notes"></textarea></label><label class="check"><input type="checkbox" name="reminderConsent" [(ngModel)]="draft.reminderConsent" /><span>Il cliente ha acconsentito a ricevere promemoria WhatsApp</span></label>@if(formError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ formError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="appointmentSaving()" (click)="closeForm()">Annulla</button><button class="primary" type="submit" [disabled]="appointmentSaving()">{{ appointmentSaving() ? 'Salvataggio…' : (editingId() ? 'Salva modifiche' : 'Salva appuntamento') }}</button></div></form></section></div> }
     @if(reminderEditorOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="reminderEditorOpen.set(false)"><section class="dialog reminder-dialog" role="dialog" aria-modal="true" aria-labelledby="reminder-editor-title" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="reminderEditorOpen.set(false)" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">PROMEMORIA WHATSAPP</p><h2 id="reminder-editor-title">Crea il tuo messaggio</h2><p class="subtitle">Scrivi come parleresti alla cliente. Per aggiungere un dato, premi uno dei pulsanti qui sotto: verrà inserito nel punto in cui si trova il cursore.</p><label>Il tuo messaggio<textarea #reminderEditor name="reminder" rows="5" [(ngModel)]="settingsDraft.messageTemplates.reminder"></textarea></label><div class="placeholder-tools" aria-label="Dati da inserire nel messaggio"><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{nome}')">Nome cliente</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{data}')">Data appuntamento</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{ora}')">Ora</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{servizio}')">Servizio</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{salone}')">Nome salone</button></div><section class="reminder-preview" aria-live="polite"><h3>Anteprima di esempio</h3><p>{{ reminderPreview() }}</p></section><div class="dialog-actions"><button class="primary" type="button" (click)="reminderEditorOpen.set(false)">Fatto</button></div></section></div> }
     @if(employeeFormOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeEmployeeForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="employee-form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="employeeSaving()" (click)="closeEmployeeForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">PERSONALE</p><h2 id="employee-form-title">{{ editingEmployee() ? 'Modifica dipendente' : 'Aggiungi dipendente' }}</h2><form [attr.aria-busy]="employeeSaving()" [attr.inert]="employeeSaving() ? '' : null" (submit)="$event.preventDefault(); saveEmployee()"><label>Nome *<input name="employeeFirstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="employeeDraft.firstName" /></label><label>Cognome *<input name="employeeLastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="employeeDraft.lastName" /></label>@if(employeeFormError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ employeeFormError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="employeeSaving()" (click)="closeEmployeeForm()">Annulla</button><button class="primary" type="submit" [disabled]="employeeSaving()">{{ employeeSaving() ? 'Salvataggio…' : 'Salva dipendente' }}</button></div></form></section></div> }\n    <input #contactVCardInput type="file" accept=".vcf,.vcard,text/vcard,text/x-vcard" multiple hidden aria-label="Seleziona file di contatti vCard" (change)="readContactFiles($event)" />@if(contactImportOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeContactImport()"><section class="dialog contact-import-dialog" role="dialog" aria-modal="true" aria-labelledby="contact-import-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="contactImportSaving()" (click)="closeContactImport()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">RUBRICA CLIENTI</p><h2 id="contact-import-title">Importa contatti</h2><p class="subtitle">Da iPhone, in Contatti tieni premuta la lista da esportare e scegli Esporta. Salva la vCard sul dispositivo, poi selezionala qui. Puoi importare più contatti in una volta.</p><p class="contact-import-privacy">Il file viene letto sul dispositivo. Importiamo solo nome, cognome e telefono dei contatti selezionati; email, indirizzi, foto e consenso WhatsApp non vengono importati.</p><button class="secondary contact-import-select-file" type="button" [disabled]="contactImportSaving()" (click)="contactVCardInput.click()">Scegli file .vcf</button>@if(contactImportError()){<p class="form-error" role="alert">{{ contactImportError() }}</p>}@if(contactImports().length){<p class="contact-import-count" role="status">{{ selectedContactImportCount() }} selezionati · {{ contactImports().length }} nel file</p><div class="contact-import-list">@for(contact of contactImports();track contact.id){<label class="contact-import-row" [class.unavailable]="contact.status !== 'ready' && contact.status !== 'error'"><input type="checkbox" [checked]="contact.selected" [disabled]="contactImportSaving() || (contact.status !== 'ready' && contact.status !== 'error')" (change)="toggleContactImport(contact.id,$event)" /><span class="contact-import-details"><b>{{ (contact.firstName + ' ' + contact.lastName).trim() || 'Nome non disponibile' }}</b><small>{{ phoneForDisplay(contact.rawPhone || contact.phone) || 'Telefono non disponibile' }}</small><small class="contact-import-status">{{ contact.message }}</small></span></label>}</div>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="contactImportSaving()" (click)="closeContactImport()">Chiudi</button>@if(contactImports().length){<button class="primary" type="button" [disabled]="contactImportSaving() || !selectedContactImportCount()" (click)="saveContactImports()">{{ contactImportSaving() ? 'Importazione…' : 'Importa selezionati' }}</button>}</div></section></div> }
-    @if(clientFormOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeClientForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="client-form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="clientSaving()" (click)="closeClientForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">RUBRICA CLIENTI</p><h2 id="client-form-title">{{ editingClient() ? 'Modifica cliente' : 'Aggiungi cliente' }}</h2><p class="subtitle">Inserisci i dati della cliente.</p><form [attr.aria-busy]="clientSaving()" [attr.inert]="clientSaving() ? '' : null" (submit)="$event.preventDefault(); saveClient()"><label>Nome *<input name="firstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="clientDraft.firstName" /></label><label>Cognome *<input name="lastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="clientDraft.lastName" /></label><label>Telefono *<input name="clientPhone" type="tel" maxlength="24" required autocomplete="tel" placeholder="333 1234567" [ngModel]="clientDraft.phone" (ngModelChange)="clientDraft.phone = phoneForDisplay($event)" /></label><label>Note<textarea name="clientNotes" rows="2" [(ngModel)]="clientDraft.notes"></textarea></label><label class="check"><input type="checkbox" name="clientConsent" [(ngModel)]="clientDraft.whatsappConsent" /><span>Consenso WhatsApp registrato</span></label>@if(clientFormError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ clientFormError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="clientSaving()" (click)="closeClientForm()">Annulla</button><button class="primary" type="submit" [disabled]="clientSaving()">{{ clientSaving() ? 'Salvataggio…' : 'Salva cliente' }}</button></div></form></section></div> }
+    @if(clientFormOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeClientForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="client-form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="clientSaving()" (click)="closeClientForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">RUBRICA CLIENTI</p><h2 id="client-form-title">{{ editingClient() ? 'Modifica cliente' : 'Aggiungi cliente' }}</h2><p class="subtitle">Inserisci i dati della cliente.</p><form [attr.aria-busy]="clientSaving()" [attr.inert]="clientSaving() ? '' : null" (submit)="$event.preventDefault(); saveClient()"><label>Nome *<input name="firstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="clientDraft.firstName" /></label><label>Cognome *<input name="lastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="clientDraft.lastName" /></label><label>Telefono *<input name="clientPhone" type="tel" maxlength="24" required autocomplete="tel" placeholder="333 1234567" [ngModel]="clientDraft.phone" (ngModelChange)="clientDraft.phone = phoneForDisplay($event)" /></label><label>Note<textarea name="clientNotes" rows="2" [(ngModel)]="clientDraft.notes"></textarea></label><label class="check"><input type="checkbox" name="clientRecurring" [checked]="clientDraft.recurrenceFrequency !== ''" (change)="setClientRecurrenceEnabled($event)" /><span>Cliente con prenotazione ricorrente</span></label>@if(clientDraft.recurrenceFrequency){<div class="two-fields client-recurrence-fields"><label>Frequenza<select name="clientRecurrenceFrequency" [value]="clientDraft.recurrenceFrequency" (change)="changeClientRecurrenceFrequency($event)"><option value="weekly">Ogni settimana</option><option value="monthly">Ogni mese</option></select></label><label>{{ clientDraft.recurrenceFrequency === 'weekly' ? 'Giorno della settimana' : 'Giorno del mese' }} *<select name="clientRecurrenceDay" required [ngModel]="clientDraft.recurrenceDay" (ngModelChange)="changeClientRecurrenceDay($event)"><option [ngValue]="null">Scegli un giorno</option>@if(clientDraft.recurrenceFrequency === 'weekly'){@for(day of recurrenceWeekdays; track day.value){<option [ngValue]="day.value">{{ day.label }}</option>}}@else{@for(day of recurrenceMonthDays; track day){<option [ngValue]="day">{{ day }}</option>}}</select></label></div>}<label class="check"><input type="checkbox" name="clientConsent" [(ngModel)]="clientDraft.whatsappConsent" /><span>Consenso WhatsApp registrato</span></label>@if(clientFormError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ clientFormError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="clientSaving()" (click)="closeClientForm()">Annulla</button><button class="primary" type="submit" [disabled]="clientSaving()">{{ clientSaving() ? 'Salvataggio…' : 'Salva cliente' }}</button></div></form></section></div> }
   `,
   styleUrls: [
     './dashboard-shell.css',
@@ -186,7 +186,17 @@ export class Dashboard {
   protected readonly employeeDraft = { firstName: '', lastName: '' };
   protected readonly editingEmployee = signal<Employee | null>(null);
   protected readonly clientFormError = signal('');
-  protected readonly clientDraft = { firstName: '', lastName: '', phone: '', notes: '', whatsappConsent: false };
+  protected readonly clientDraft = {
+    firstName: '', lastName: '', phone: '', notes: '', whatsappConsent: false,
+    recurrenceFrequency: '' as ClientRecurrenceFrequency | '', recurrenceDay: null as number | null,
+  };
+  protected readonly recurrenceWeekdays = [
+    { value: 1, label: 'Lunedì' }, { value: 2, label: 'Martedì' }, { value: 3, label: 'Mercoledì' },
+    { value: 4, label: 'Giovedì' }, { value: 5, label: 'Venerdì' }, { value: 6, label: 'Sabato' },
+    { value: 7, label: 'Domenica' },
+  ];
+  protected readonly recurrenceMonthDays = Array.from({ length: 31 }, (_value, index) => index + 1);
+  private clientRecurrenceTouched = false;
   protected readonly editingClient = signal<Client | null>(null);
   protected readonly contactImportOpen = signal(false);
   protected readonly contactImportSaving = signal(false);
@@ -500,9 +510,44 @@ export class Dashboard {
   protected addClient(): void {
     if (this.clientSaving()) return;
     this.editingClient.set(null);
-    Object.assign(this.clientDraft, { firstName: '', lastName: '', phone: '', notes: '', whatsappConsent: false });
+    Object.assign(this.clientDraft, {
+      firstName: '', lastName: '', phone: '', notes: '', whatsappConsent: false,
+      recurrenceFrequency: '', recurrenceDay: null,
+    });
+    this.clientRecurrenceTouched = false;
     this.clientFormError.set('');
     this.clientFormOpen.set(true);
+  }
+
+  protected setClientRecurrenceEnabled(event: Event): void {
+    const enabled = (event.currentTarget as HTMLInputElement).checked;
+    this.clientRecurrenceTouched = true;
+    if (!enabled) {
+      this.clientDraft.recurrenceFrequency = '';
+      this.clientDraft.recurrenceDay = null;
+      return;
+    }
+    if (!this.clientDraft.recurrenceFrequency) this.clientDraft.recurrenceFrequency = 'weekly';
+  }
+
+  protected changeClientRecurrenceFrequency(event: Event): void {
+    const frequency = (event.currentTarget as HTMLSelectElement).value as ClientRecurrenceFrequency;
+    if (frequency !== this.clientDraft.recurrenceFrequency) this.clientDraft.recurrenceDay = null;
+    this.clientRecurrenceTouched = true;
+    this.clientDraft.recurrenceFrequency = frequency;
+  }
+
+  protected changeClientRecurrenceDay(day: number | null): void {
+    this.clientRecurrenceTouched = true;
+    this.clientDraft.recurrenceDay = day;
+  }
+
+  protected clientRecurrenceLabel(recurrence: ClientRecurrence): string {
+    if (recurrence.frequency === 'weekly') {
+      const weekday = this.recurrenceWeekdays.find((item) => item.value === recurrence.day)?.label.toLocaleLowerCase('it');
+      return `Ricorrente · ogni ${weekday ?? `giorno ${recurrence.day}`}`;
+    }
+    return `Ricorrente · ogni mese, il giorno ${recurrence.day}`;
   }
 
   protected openContactImport(): void {
@@ -665,6 +710,9 @@ export class Dashboard {
     this.clientDraft.phone = phoneForDisplay(client.phone);
     this.clientDraft.notes = client.notes;
     this.clientDraft.whatsappConsent = client.whatsappConsent;
+    this.clientDraft.recurrenceFrequency = client.recurrence?.frequency ?? '';
+    this.clientDraft.recurrenceDay = client.recurrence?.day ?? null;
+    this.clientRecurrenceTouched = false;
     this.clientFormError.set('');
     this.clientFormOpen.set(true);
   }
@@ -685,6 +733,16 @@ export class Dashboard {
       this.clientFormError.set(phone.error ?? this.copy.form.invalidPhone);
       return;
     }
+    const recurrenceFrequency = this.clientDraft.recurrenceFrequency;
+    const recurrenceDay = this.clientDraft.recurrenceDay;
+    const recurrenceMaxDay = recurrenceFrequency === 'weekly' ? 7 : 31;
+    if (recurrenceFrequency && (recurrenceDay === null || !Number.isInteger(recurrenceDay) ||
+      recurrenceDay < 1 || recurrenceDay > recurrenceMaxDay)) {
+      this.clientFormError.set(recurrenceFrequency === 'weekly'
+        ? 'Seleziona un giorno della settimana per la prenotazione ricorrente.'
+        : 'Seleziona un giorno del mese per la prenotazione ricorrente.');
+      return;
+    }
     if (this.clients().some((client) => client.id !== original?.id &&
       (client.phone === phone.e164 || normalizePhoneNumber(client.phone, '+39').e164 === phone.e164))) {
       this.clientFormError.set('Esiste già una cliente con questo numero. Apri il contatto esistente per modificarlo.');
@@ -697,7 +755,18 @@ export class Dashboard {
         this.clientFormError.set('Esiste già una cliente con questo numero. Apri il contatto esistente per modificarlo.');
         return;
       }
-      const client: Client = { ...(original ?? { id: crypto.randomUUID(), createdAt: new Date().toISOString() }), firstName, lastName, name: `${firstName} ${lastName}`, phone: phone.e164, notes: this.clientDraft.notes.trim(), whatsappConsent: this.clientDraft.whatsappConsent };
+      const recurrence: ClientRecurrence | null | undefined = this.clientRecurrenceTouched
+        ? recurrenceFrequency
+          ? { frequency: recurrenceFrequency, day: recurrenceDay! }
+          : original?.recurrence ? null : undefined
+        : undefined;
+      const client: Client = {
+        ...(original ?? { id: crypto.randomUUID(), createdAt: new Date().toISOString() }),
+        firstName, lastName, name: `${firstName} ${lastName}`, phone: phone.e164,
+        notes: this.clientDraft.notes.trim(), whatsappConsent: this.clientDraft.whatsappConsent,
+        ...(recurrence !== undefined ? { recurrence } : {}),
+      };
+      if (recurrence === undefined) delete client.recurrence;
       await this.repo.saveClient(client);
       this.upsertClientState(client);
       this.showNotice(original ? 'Dati cliente aggiornati.' : 'Cliente aggiunta alla rubrica.');
@@ -713,7 +782,13 @@ export class Dashboard {
     }
   }
   private upsertClientState(client: Client): void {
-    this.clients.update((current) => [...current.filter((item) => item.id !== client.id), client].sort((a, b) => a.name.localeCompare(b.name, 'it')));
+    this.clients.update((current) => {
+      const existing = current.find((item) => item.id === client.id);
+      const saved = client.recurrence === undefined && existing?.recurrence
+        ? { ...client, recurrence: existing.recurrence }
+        : client;
+      return [...current.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+    });
   }
   protected async saveAppointment(overlapAcknowledgement: AppointmentOverlapAcknowledgement[] = []): Promise<void> {
     if (this.appointmentSaving()) return;

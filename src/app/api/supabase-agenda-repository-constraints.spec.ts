@@ -118,7 +118,7 @@ describe('SupabaseAgendaRepository complete reads and duplicate lookup', () => {
     expect(eq).toHaveBeenCalledWith('phone', row.phone);
     expect(client).toEqual({
       id: row.id, name: 'Ada Lovelace', firstName: 'Ada', lastName: 'Lovelace', phone: row.phone,
-      whatsappConsent: true, notes: 'Test', createdAt: row.created_at,
+      whatsappConsent: true, notes: 'Test', createdAt: row.created_at, recurrence: null,
     });
   });
 });

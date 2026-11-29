@@ -45,6 +45,11 @@ describe('database constraints and user-facing errors', () => {
       .toContain('migrazione');
   });
 
+  it('explains when the client recurrence migration is missing', () => {
+    expect(databaseConstraintMessage({ code: 'CLIENT_RECURRENCE_MIGRATION_REQUIRED' }, 'client'))
+      .toContain('20261129170000_client_booking_recurrence.sql');
+  });
+
   it('matches the database username normalization, character set and length limits', () => {
     expect(validateUsername('Ada.1')).toBeNull();
     expect(validateUsername('ab')).toContain('3–30');

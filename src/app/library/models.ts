@@ -27,6 +27,14 @@ export interface Employee {
   isActive?: boolean;
 }
 
+export type ClientRecurrenceFrequency = 'weekly' | 'monthly';
+
+export interface ClientRecurrence {
+  frequency: ClientRecurrenceFrequency;
+  /** ISO weekday (Monday = 1) or calendar day of month (1–31), depending on frequency. */
+  day: number;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -36,6 +44,7 @@ export interface Client {
   whatsappConsent: boolean;
   notes: string;
   createdAt: string;
+  recurrence?: ClientRecurrence | null;
   demo?: boolean;
 }
 

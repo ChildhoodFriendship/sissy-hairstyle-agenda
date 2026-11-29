@@ -10,6 +10,12 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-11-29 — client booking-recurrence preference
+
+- Added an optional weekly or monthly booking preference to client records, with ISO weekdays (Monday = 1) or calendar days (1–31). It is informational and never creates appointments automatically. Ordinary client edits omit recurrence columns unless the preference changes.
+- The user supplied a read-only catalog result for `public.clients`: RLS is enabled, and neither recurrence column exists. Added the guarded migration `supabase/migrations/20261129170000_client_booking_recurrence.sql`; the matching `.txt` handoff is kept in the session scratch area for manual application. No recurrence migration or SQL was applied. The user confirmed the earlier appointment migration targeted the intended project; the client catalog result itself did not include a project ref.
+- Verification: all Supabase repository tests passed (19), all database-constraint tests passed (11), and repository constraint tests passed (5). The full dashboard spec passed 46 of 49 tests; the same three pre-existing failures remain in employee-slot display, concurrent appointment client-save, and half-hour validation. Production build, browser rendering, and live migration read-back were not run.
+
 ### 2026-11-29 — temporary salon-name unlock
 
 - Locked the salon-name field by default. **Modifica** requires confirmation before enabling it; leaving the settings view or creating a fresh dashboard instance returns it to the locked state. The temporary unlock is in-memory only and requires no database change.
