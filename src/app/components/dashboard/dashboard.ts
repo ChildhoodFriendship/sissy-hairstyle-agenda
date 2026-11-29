@@ -29,13 +29,13 @@ type ContactImportRow = VCardContact & { id: number; rawPhone: string; selected:
   template: `
     <div class="workspace" [class.dark]="darkMode()">
       <aside class="sidebar">
-        <a class="brand" href="/agenda" (click)="$event.preventDefault(); view.set('agenda')"><span class="brand-mark">S</span><span>Agenda <em>Sissy</em></span></a>
+        <a class="brand" href="/agenda" (click)="$event.preventDefault(); navigateTo('agenda')"><span class="brand-mark">S</span><span>Agenda <em>Sissy</em></span></a>
         <p class="side-label">IL TUO SALONE</p>
         <nav aria-label="Navigazione principale">
-          <button [class.active]="view()==='agenda'" (click)="view.set('agenda')"><img [class.inverted]="darkMode()" src="/assets/agenda.svg" alt="" />Agenda</button>
-          <button [class.active]="view()==='clients'" (click)="view.set('clients')"><img [class.inverted]="darkMode()" src="/assets/clients.svg" alt="" />Clienti</button>
-          <button [class.active]="view()==='employees'" (click)="view.set('employees')"><img [class.inverted]="darkMode()" src="/assets/clients.svg" alt="" />Dipendenti</button>
-          <button [class.active]="view()==='settings'" (click)="view.set('settings')"><img [class.inverted]="darkMode()" src="/assets/settings.svg" alt="" />Impostazioni</button>
+          <button [class.active]="view()==='agenda'" (click)="navigateTo('agenda')"><img [class.inverted]="darkMode()" src="/assets/agenda.svg" alt="" />Agenda</button>
+          <button [class.active]="view()==='clients'" (click)="navigateTo('clients')"><img [class.inverted]="darkMode()" src="/assets/clients.svg" alt="" />Clienti</button>
+          <button [class.active]="view()==='employees'" (click)="navigateTo('employees')"><img [class.inverted]="darkMode()" src="/assets/clients.svg" alt="" />Dipendenti</button>
+          <button [class.active]="view()==='settings'" (click)="navigateTo('settings')"><img [class.inverted]="darkMode()" src="/assets/settings.svg" alt="" />Impostazioni</button>
         </nav>
         <div class="sidebar-bottom"><button class="logout" (click)="logout()"><span>Esci</span><img [class.inverted]="darkMode()" src="/assets/logout.svg" alt="" aria-hidden="true" /></button></div>
       </aside>
@@ -120,7 +120,7 @@ type ContactImportRow = VCardContact & { id: number; rawPhone: string; selected:
 
         @if (view()==='settings') {
           <section class="page-heading" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><div><p class="eyebrow">IL TUO SPAZIO</p><h1>Impostazioni</h1><p class="subtitle">Preferenze del salone.</p></div></section>
-          <section class="settings-grid" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><article class="agenda-card settings-card"><div class="card-title"><div><p class="eyebrow">IL SALONE</p><h2>Preferenze</h2></div></div><form [attr.aria-busy]="settingsSaving()" [attr.inert]="settingsSaving() ? '' : null" (submit)="$event.preventDefault(); saveSettings()"><label>Nome del salone<input name="salonName" [(ngModel)]="settingsDraft.salonName" /></label>@if(settingsUnavailable()){<p class="muted" role="alert">Impostazioni del salone non raggiungibili su Supabase. Verifica la connessione e che la migrazione SQL sia applicata prima di salvare.</p>}<label>Servizi</label>@if(servicesUnavailable()){<p class="muted" role="alert">Non riesco a caricare o salvare i servizi nel database. Applica prima la query SQL di configurazione.</p>}<div class="service-editor">@for(service of settingsDraft.services;track service;let i=$index){<div class="service-row" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><span>{{ service }}</span><button type="button" class="text-button danger" (click)="removeService(i)" aria-label="Rimuovi servizio">Rimuovi</button></div>}</div>@if(settingsFormError()){<p class="form-error" role="alert">{{ settingsFormError() }}</p>}<div class="service-add"><input name="newService" maxlength="100" [(ngModel)]="newService" placeholder="Aggiungi un servizio" /><button type="button" class="secondary" (click)="addService()">Aggiungi</button></div><div class="reminder-template-setting"><label>Testo del promemoria</label><p>Componi il messaggio con parole semplici e aggiungi i dati dell’appuntamento con un tocco.</p><button type="button" class="secondary edit-reminder-template" (click)="reminderEditorOpen.set(true)">Crea o modifica il promemoria</button><small class="muted">{{ settingsDraft.messageTemplates.reminder || 'Non hai ancora scritto un promemoria.' }}</small></div><button class="primary" type="submit" [disabled]="settingsSaving() || settingsUnavailable() || servicesUnavailable()">{{ settingsSaving()?'Salvataggio…':'Salva impostazioni' }}</button></form></article></section>
+          <section class="settings-grid" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><article class="agenda-card settings-card"><div class="card-title"><div><p class="eyebrow">IL SALONE</p><h2>Preferenze</h2></div></div><form [attr.aria-busy]="settingsSaving()" [attr.inert]="settingsSaving() ? '' : null" (submit)="$event.preventDefault(); saveSettings()"><div class="salon-name-setting"><label for="salon-name">Nome del salone</label><div class="salon-name-controls"><fieldset class="salon-name-lock" [disabled]="!salonNameUnlocked() || settingsSaving()"><input id="salon-name" name="salonName" aria-describedby="salon-name-lock-note" [(ngModel)]="settingsDraft.salonName" /></fieldset>@if(!salonNameUnlocked()){<button type="button" class="secondary" aria-label="Richiedi sblocco del nome del salone" (click)="requestSalonNameUnlock()">Modifica</button>}</div><small id="salon-name-lock-note" class="muted" role="status">{{ salonNameUnlocked() ? 'Campo sbloccato finché resti nelle Impostazioni.' : 'Campo bloccato. Seleziona Modifica e conferma per cambiarlo.' }}</small></div>@if(settingsUnavailable()){<p class="muted" role="alert">Impostazioni del salone non raggiungibili su Supabase. Verifica la connessione e che la migrazione SQL sia applicata prima di salvare.</p>}<label>Servizi</label>@if(servicesUnavailable()){<p class="muted" role="alert">Non riesco a caricare o salvare i servizi nel database. Applica prima la query SQL di configurazione.</p>}<div class="service-editor">@for(service of settingsDraft.services;track service;let i=$index){<div class="service-row" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><span>{{ service }}</span><button type="button" class="text-button danger" (click)="removeService(i)" aria-label="Rimuovi servizio">Rimuovi</button></div>}</div>@if(settingsFormError()){<p class="form-error" role="alert">{{ settingsFormError() }}</p>}<div class="service-add"><input name="newService" maxlength="100" [(ngModel)]="newService" placeholder="Aggiungi un servizio" /><button type="button" class="secondary" (click)="addService()">Aggiungi</button></div><div class="reminder-template-setting"><label>Testo del promemoria</label><p>Componi il messaggio con parole semplici e aggiungi i dati dell’appuntamento con un tocco.</p><button type="button" class="secondary edit-reminder-template" (click)="reminderEditorOpen.set(true)">Crea o modifica il promemoria</button><small class="muted">{{ settingsDraft.messageTemplates.reminder || 'Non hai ancora scritto un promemoria.' }}</small></div><button class="primary" type="submit" [disabled]="settingsSaving() || settingsUnavailable() || servicesUnavailable()">{{ settingsSaving()?'Salvataggio…':'Salva impostazioni' }}</button></form></article></section>
         }
       </main>
     </div>
@@ -197,6 +197,7 @@ export class Dashboard {
   protected readonly clientSaving = signal(false);
   protected readonly appointmentSaving = signal(false);
   protected readonly settingsSaving = signal(false);
+  protected readonly salonNameUnlocked = signal(false);
   protected readonly settingsFormError = signal('');
   protected readonly notice = signal('');
   protected readonly pendingConfirmation = signal<PendingConfirmation | null>(null);
@@ -654,7 +655,7 @@ export class Dashboard {
   protected selectAgendaColumn(id: string): void { this.selectedAgendaColumnId.set(id); }
   protected closeForm(): void { if (this.appointmentSaving()) return; this.formOpen.set(false); this.editingAppointment.set(null); this.formError.set(''); void this.fetchHours(this.selectedDate()); }
   protected edit(item: Appointment): void { this.editingId.set(item.id); this.editingAppointment.set(item); const parts = item.clientName.trim().split(/\s+/); const linkedClient = this.clients().find((client) => client.id === item.clientId); Object.assign(this.draft, this.emptyDraft(), {clientId:item.clientId,clientName:item.clientName,firstName:parts.shift()||'',lastName:parts.join(' ')||parts[0]||'',phone:phoneForDisplay(item.phone),date:item.date,time:item.time,endTime:addMinutesToTime(item.time, appointmentDurationMinutes(item.durationMinutes)),service:item.service,notes:item.notes,reminderConsent:item.reminderConsent,addToContacts:Boolean(linkedClient),employeeId:item.employeeId??(item.employeeName&&item.employeeName!=='Admin'?LEGACY_EMPLOYEE_ASSIGNMENT:null)}); void this.fetchHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
-  protected startAppointment(client: Client): void { this.openForm(); this.selectAppointmentClient(client.id); this.view.set('agenda'); }
+  protected startAppointment(client: Client): void { this.openForm(); this.selectAppointmentClient(client.id); this.navigateTo('agenda'); }
   protected editClient(client: Client): void {
     if (this.clientSaving()) return;
     const parts = client.name.trim().split(/\s+/);
@@ -949,6 +950,23 @@ export class Dashboard {
         try { await this.repo.deleteClient(client.id); }
         catch (error) { this.showNotice(databaseConstraintMessage(error, 'client')); return; }
         await this.load();
+      },
+    });
+  }
+  protected navigateTo(view: View): void {
+    if (this.view() === view) return;
+    this.salonNameUnlocked.set(false);
+    this.view.set(view);
+  }
+  protected requestSalonNameUnlock(): void {
+    if (this.view() !== 'settings' || this.salonNameUnlocked()) return;
+    this.pendingConfirmation.set({
+      title: 'Sbloccare il nome del salone?',
+      message: 'Confermi di voler abilitare temporaneamente la modifica? Il campo si riblocca quando cambi schermata o ricarichi la pagina.',
+      confirmLabel: 'Sì, sblocca',
+      dismissLabel: 'Annulla',
+      action: async () => {
+        if (this.view() === 'settings') this.salonNameUnlocked.set(true);
       },
     });
   }

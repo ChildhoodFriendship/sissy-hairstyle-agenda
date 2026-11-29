@@ -143,7 +143,7 @@ La schermata **Impostazioni** contiene il nome del salone, l’elenco dei serviz
 
 #### Modificare e salvare le preferenze
 
-1. Apri **Impostazioni** e modifica il **Nome del salone** se necessario.
+1. Apri **Impostazioni**. Il **Nome del salone** è bloccato: scegli **Modifica** e poi **Sì, sblocca** per abilitarlo temporaneamente. Cambiando schermata o ricaricando la pagina il campo torna bloccato. Per salvare la modifica, scegli **Salva impostazioni**.
 2. Per aggiungere un servizio, inserisci il nome e scegli **Aggiungi**. Usa **Rimuovi** per eliminarlo dall’elenco.
 3. Scegli **Crea o modifica il promemoria** per aprire l’editor. Scrivi il messaggio e usa i pulsanti per inserire nome cliente, data, ora, servizio o nome salone nel punto desiderato.
 4. Controlla l’anteprima, che è solo dimostrativa. Scegli **Fatto** per tornare al modulo.

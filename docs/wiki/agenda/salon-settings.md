@@ -51,12 +51,12 @@ This section describes the salon preferences form. `SalonSettings` also defines 
 - Configures the reminder template in a guided dialog rather than asking the operator to memorize placeholder syntax. The operator writes ordinary text, places the cursor, and inserts client name, date, time, service, or salon name using labeled buttons.
 - Shows a live example preview with sample appointment values; it is illustrative and does not send a message.
 - Saves the template with the rest of the settings draft through **Salva impostazioni**. Closing the editor with **Fatto** returns to the draft; it does not persist settings by itself.
-- The salon name is editable in settings and is substituted when a reminder template contains `{salone}`.
+- The salon-name input starts disabled. Selecting **Modifica** opens a confirmation; only **Sì, sblocca** enables the input. Unlock state is held only in the current dashboard instance and is cleared when navigating to another view or reloading. Saving remains explicit through **Salva impostazioni**; the name is substituted when a reminder template contains `{salone}`. No database field is added for this temporary UI state.
 - Sets `defaultCountryCode` to `+39` when saving settings. `SalonSettings` also models confirmation templates, business hours, closed weekdays, and demo-data state; this view does not expose controls for the latter fields.
 
 ## Interfaces And Protocols
 
-The operator edits the settings form and selects **Salva impostazioni**. Salon preferences are stored in `public.salon_settings`; the service list is stored separately in `public.salon_services`. `SupabaseAgendaRepository` scopes both tables to the authenticated owner. Theme preference and the persistent Supabase Auth session remain browser-side. The save action prevents repeat submissions and reports validation or database errors inline. Settings and services are separate writes: if settings persist but service saving fails, the form explicitly reports the partial result; atomic service replacement remains a TODO. When remote settings or services cannot be loaded, the save action is disabled and an inline message explains that the operator must resolve the connection/configuration before saving, preserving any legacy settings not yet migrated. A dismissible toast reports complete save success, while separate alerts identify unavailable settings or services.
+The operator edits the settings form and selects **Salva impostazioni**. The salon-name input is disabled by default; a confirmation is required to unlock it temporarily. Navigating to another dashboard view clears the unlock, and a reload creates a locked state again. The unlock is not stored in browser storage or in the database. Salon preferences are stored in `public.salon_settings`; the service list is stored separately in `public.salon_services`. `SupabaseAgendaRepository` scopes both tables to the authenticated owner. Theme preference and the persistent Supabase Auth session remain browser-side. The save action prevents repeat submissions and reports validation or database errors inline. Settings and services are separate writes: if settings persist but service saving fails, the form explicitly reports the partial result; atomic service replacement remains a TODO. When remote settings or services cannot be loaded, the save action is disabled and an inline message explains that the operator must resolve the connection/configuration before saving, preserving any legacy settings not yet migrated. A dismissible toast reports complete save success, while separate alerts identify unavailable settings or services.
 
 ## Database Setup
 
@@ -73,7 +73,7 @@ La schermata **Impostazioni** contiene il nome del salone, l’elenco dei serviz
 
 #### Modificare e salvare le preferenze
 
-1. Apri **Impostazioni** e modifica il **Nome del salone** se necessario.
+1. Apri **Impostazioni**. Il **Nome del salone** è bloccato: scegli **Modifica** e poi **Sì, sblocca** per abilitarlo temporaneamente. Cambiando schermata o ricaricando la pagina il campo torna bloccato. Per salvare la modifica, scegli **Salva impostazioni**.
 2. Per aggiungere un servizio, inserisci il nome e scegli **Aggiungi**. Usa **Rimuovi** per eliminarlo dall’elenco.
 3. Scegli **Crea o modifica il promemoria** per aprire l’editor. Scrivi il messaggio e usa i pulsanti per inserire nome cliente, data, ora, servizio o nome salone nel punto desiderato.
 4. Controlla l’anteprima, che è solo dimostrativa. Scegli **Fatto** per tornare al modulo.

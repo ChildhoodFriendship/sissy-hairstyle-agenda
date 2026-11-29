@@ -159,6 +159,73 @@ describe('Dashboard', () => {
     expect(fixture.nativeElement.querySelector('.sidebar .logout img')?.getAttribute('src')).toBe('/assets/logout.svg');
   });
 
+  it('requires confirmation before temporarily unlocking the salon name', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const settingsButton = [...fixture.nativeElement.querySelectorAll('nav button')]
+      .find((button: HTMLButtonElement) => button.textContent?.includes('Impostazioni')) as HTMLButtonElement;
+    settingsButton.click();
+    fixture.detectChanges();
+
+    const salonName = fixture.nativeElement.querySelector('input[name="salonName"]') as HTMLInputElement;
+    const component = fixture.componentInstance as unknown as { salonNameUnlocked(): boolean; view(): string };
+    expect(component.view()).toBe('settings');
+    expect(component.salonNameUnlocked()).toBe(false);
+    expect(salonName.matches(':disabled'), `${salonName.outerHTML}; fieldset disabled=${salonName.closest('fieldset')?.disabled}`).toBe(true);
+    const requestButton = fixture.nativeElement.querySelector('button[aria-label="Richiedi sblocco del nome del salone"]') as HTMLButtonElement;
+    requestButton.click();
+    fixture.detectChanges();
+    expect(salonName.matches(':disabled')).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-confirmation-dialog dialog')?.open).toBe(true);
+
+    (fixture.nativeElement.querySelector('app-confirmation-dialog button[autofocus]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(salonName.matches(':disabled')).toBe(true);
+
+    (fixture.nativeElement.querySelector('button[aria-label="Richiedi sblocco del nome del salone"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('app-confirmation-dialog button.primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('input[name="salonName"]') as HTMLInputElement).matches(':disabled')).toBe(false);
+    salonName.value = 'Nuovo nome';
+    salonName.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect((fixture.componentInstance as unknown as { settingsDraft: { salonName: string } }).settingsDraft.salonName).toBe('Nuovo nome');
+  });
+
+  it('relocks the salon name after leaving settings and when the dashboard is recreated', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const navButton = (name: string): HTMLButtonElement => [...fixture.nativeElement.querySelectorAll('nav button')]
+      .find((button: HTMLButtonElement) => button.textContent?.includes(name)) as HTMLButtonElement;
+    navButton('Impostazioni').click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button[aria-label="Richiedi sblocco del nome del salone"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('app-confirmation-dialog button.primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('input[name="salonName"]') as HTMLInputElement).matches(':disabled')).toBe(false);
+
+    navButton('Clienti').click();
+    fixture.detectChanges();
+    navButton('Impostazioni').click();
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('input[name="salonName"]') as HTMLInputElement).matches(':disabled')).toBe(true);
+
+    fixture.destroy();
+    const refreshedFixture = TestBed.createComponent(Dashboard);
+    refreshedFixture.detectChanges();
+    await refreshedFixture.whenStable();
+    [...refreshedFixture.nativeElement.querySelectorAll('nav button')]
+      .find((button: HTMLButtonElement) => button.textContent?.includes('Impostazioni'))?.click();
+    refreshedFixture.detectChanges();
+    expect((refreshedFixture.nativeElement.querySelector('input[name="salonName"]') as HTMLInputElement).matches(':disabled')).toBe(true);
+  });
+
   it('checks the appointment migration before writing a shift, contact or appointment', async () => {
     readShifts = async () => [];
     const fixture = TestBed.createComponent(Dashboard);

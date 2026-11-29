@@ -10,6 +10,12 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-11-29 — temporary salon-name unlock
+
+- Locked the salon-name field by default. **Modifica** requires confirmation before enabling it; leaving the settings view or creating a fresh dashboard instance returns it to the locked state. The temporary unlock is in-memory only and requires no database change.
+- Updated the settings Wiki and regenerated the Italian manual from its marked Wiki source block.
+- Verification: the two focused salon-name tests passed. The dashboard spec passed 40 tests and retained three unrelated failures that also appeared in the test-first run before the implementation. Wiki validation, manual `--check`, and `git diff --check` passed; the build was not run.
+
 ### 2026-11-29 — web vCard contact import
 
 - Completed the browser-side vCard preview/import flow for selected valid contacts, duplicate phone handling, and invalid-record review. The import writes only first name, last name, and phone; database defaults supply the remaining client fields, including false WhatsApp consent.
