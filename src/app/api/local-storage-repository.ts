@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { AgendaBackup, AppointmentRepository, AppointmentWriteOptions, ClientRepository, SettingsRepository } from './repositories';
+import type { AgendaBackup, AppointmentBatchWriteEntry, AppointmentRepository, AppointmentWriteOptions, ClientRepository, SettingsRepository } from './repositories';
 import type { Appointment, Client, SalonSettings } from '../library/models';
 
 const APPOINTMENTS_KEY = 'sissy-agenda-appointments-v1';
@@ -37,6 +37,16 @@ export class LocalStorageRepository implements AppointmentRepository, ClientRepo
     const next = records.filter((item) => item.id !== appointment.id);
     next.push(appointment);
     await this.write(APPOINTMENTS_KEY, next);
+  }
+
+  async saveAppointments(entries: AppointmentBatchWriteEntry[]): Promise<void> {
+    if (!entries.length) return;
+    const records = await this.listAppointments();
+    const ids = new Set(entries.map(({ appointment }) => appointment.id));
+    await this.write(APPOINTMENTS_KEY, [
+      ...records.filter((item) => !ids.has(item.id)),
+      ...entries.map(({ appointment }) => appointment),
+    ]);
   }
 
   async deleteAppointment(id: string): Promise<void> {

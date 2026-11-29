@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Dashboard } from './dashboard';
 import { SupabaseAgendaRepository } from '../../api/supabase-agenda-repository';
 import { SUPABASE_CLIENT } from '../../api/supabase-client';
-import type { AppointmentWriteOptions } from '../../api/repositories';
+import type { AppointmentBatchWriteEntry, AppointmentWriteOptions } from '../../api/repositories';
 import type { Appointment, Client, Employee } from '../../library/models';
 
 describe('Dashboard', () => {
@@ -15,6 +15,8 @@ describe('Dashboard', () => {
   let appointmentRows: Appointment[] = [];
   let clientRows: Client[] | undefined;
   let appointmentWriteAttempts: { appointment: Appointment; options?: AppointmentWriteOptions }[] = [];
+  let appointmentBatchWriteEntries: { appointment: Appointment; options?: AppointmentWriteOptions }[] = [];
+  let appointmentBatchWriteCalls = 0;
   let failClientList = false;
   let failNextAppointmentSave = false;
   let nextAppointmentSaveError: unknown = null;
@@ -51,6 +53,8 @@ describe('Dashboard', () => {
     appointmentRows = [];
     clientRows = undefined;
     appointmentWriteAttempts = [];
+    appointmentBatchWriteEntries = [];
+    appointmentBatchWriteCalls = 0;
     failClientList = false;
     failNextAppointmentSave = false;
     nextAppointmentSaveError = null;
@@ -125,6 +129,11 @@ describe('Dashboard', () => {
             }
             savedAppointment = appointment;
             savedAppointmentOptions = options;
+          },
+          saveAppointments: async (entries: AppointmentBatchWriteEntry[]) => {
+            appointmentBatchWriteCalls += 1;
+            appointmentBatchWriteEntries = entries;
+            appointmentRows = [...appointmentRows, ...entries.map((entry) => entry.appointment)];
           },
           saveEmployee: async () => { employeeSaveCalls += 1; }, deleteEmployee: async () => undefined,
           saveWorkSchedule: async () => { workScheduleSaveCalls += 1; },
@@ -672,6 +681,119 @@ describe('Dashboard', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.scrim')?.classList.contains('dark'))
       .toBe(fixture.nativeElement.querySelector('.workspace')?.classList.contains('dark'));
+  });
+
+  it('opens recurrence setup with the appointment date, time, and service prefilled', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: { date: string; time: string; endTime: string; service: string };
+      settingsDraft: { services: string[] };
+    };
+    instance.openForm();
+    await fixture.whenStable();
+    Object.assign(instance.draft, {
+      date: '2026-11-06', time: '10:00', endTime: '11:00', service: 'Piega',
+    });
+    instance.settingsDraft.services = ['Piega'];
+    fixture.detectChanges();
+
+    const recurrenceSelect = fixture.nativeElement.querySelector('select[name="appointmentRecurrence"]') as HTMLSelectElement;
+    expect(recurrenceSelect).toBeTruthy();
+    recurrenceSelect.value = 'yes';
+    recurrenceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const recurrenceDialog = fixture.nativeElement.querySelector('[aria-labelledby="recurrence-title"]') as HTMLElement;
+    expect(recurrenceDialog).toBeTruthy();
+    expect((recurrenceDialog.querySelector('input[name="recurrenceStartDate"]') as HTMLInputElement).value).toBe('2026-11-06');
+    expect((recurrenceDialog.querySelector('input[name="recurrenceTime"]') as HTMLInputElement).value).toBe('10:00');
+    const recurrenceService = recurrenceDialog.querySelector('select[name="recurrenceService"]') as HTMLSelectElement;
+    expect([...recurrenceService.options].map((option) => option.value)).toContain('Piega');
+    expect(recurrenceService.value).toBe('Piega');
+    expect(recurrenceDialog.textContent).toContain('Venerdì');
+  });
+
+  it('applies the chosen recurrence date, time, service, interval, and end date', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: { date: string; time: string; endTime: string; service: string };
+      settingsDraft: { services: string[] };
+      appointmentRecurrence(): { intervalWeeks: number; untilDate: string } | null;
+      formError(): string;
+    };
+    instance.openForm();
+    await fixture.whenStable();
+    Object.assign(instance.draft, { date: '2026-11-06', time: '10:00', endTime: '11:00', service: 'Piega' });
+    instance.settingsDraft.services = ['Piega', 'Colore'];
+    fixture.detectChanges();
+    const recurrenceSelect = fixture.nativeElement.querySelector('select[name="appointmentRecurrence"]') as HTMLSelectElement;
+    recurrenceSelect.value = 'yes';
+    recurrenceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const recurrenceDialog = fixture.nativeElement.querySelector('[aria-labelledby="recurrence-title"]') as HTMLElement;
+    const setInput = (name: string, value: string, type: string): void => {
+      const input = recurrenceDialog.querySelector(`[name="${name}"]`) as HTMLInputElement | HTMLSelectElement;
+      input.value = value;
+      input.dispatchEvent(new Event(type, { bubbles: true }));
+    };
+    setInput('recurrenceStartDate', '2026-11-13', 'input');
+    setInput('recurrenceTime', '11:00', 'input');
+    setInput('recurrenceService', 'Colore', 'change');
+    setInput('recurrenceIntervalWeeks', '2', 'change');
+    setInput('recurrenceUntilDate', '2026-12-11', 'input');
+    const form = recurrenceDialog.querySelector('form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(instance.draft).toMatchObject({ date: '2026-11-13', time: '11:00', endTime: '12:00', service: 'Colore' });
+    expect(instance.appointmentRecurrence()).toEqual({ intervalWeeks: 2, untilDate: '2026-12-11' });
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="recurrence-title"]')).toBeFalsy();
+  });
+
+  it('saves the initial and repeated appointments together through the batch repository path', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: {
+        clientId: string; firstName: string; lastName: string; phone: string; date: string;
+        time: string; endTime: string; service: string; notes: string; reminderConsent: boolean;
+        addToContacts: boolean; employeeId: string | null;
+      };
+      recurrenceDraft: { date: string; time: string; service: string; intervalWeeks: 1 | 2 | 3 | 4; untilDate: string };
+      confirmAppointmentRecurrence(): void;
+      saveAppointment(): Promise<void>;
+    };
+    instance.openForm();
+    await fixture.whenStable();
+    Object.assign(instance.draft, {
+      clientId: '', firstName: 'Grace', lastName: 'Hopper', phone: '+393331234567',
+      date: '2026-11-06', time: '10:00', endTime: '11:00', service: 'Piega',
+      notes: '', reminderConsent: false, addToContacts: false, employeeId: null,
+    });
+    Object.assign(instance.recurrenceDraft, {
+      date: '2026-11-06', time: '10:00', service: 'Piega', intervalWeeks: 2, untilDate: '2026-11-20',
+    });
+    instance.confirmAppointmentRecurrence();
+    await fixture.whenStable();
+
+    await instance.saveAppointment();
+
+    expect(appointmentBatchWriteCalls).toBe(1);
+    expect(appointmentBatchWriteEntries.map(({ appointment }) => appointment.date)).toEqual(['2026-11-06', '2026-11-20']);
+    expect(appointmentBatchWriteEntries.map(({ appointment }) => appointment.time)).toEqual(['10:00', '10:00']);
+    expect(appointmentBatchWriteEntries.map(({ appointment }) => appointment.service)).toEqual(['Piega', 'Piega']);
+    expect(appointmentWriteAttempts).toHaveLength(0);
   });
 
   it('keeps checked WhatsApp consent enabled for an existing client when saving an appointment', async () => {

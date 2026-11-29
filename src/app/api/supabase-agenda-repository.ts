@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import type { AppointmentRepository, AppointmentWriteOptions, ClientRepository, EmployeeRepository, SettingsRepository } from './repositories';
+import type { AppointmentBatchWriteEntry, AppointmentRepository, AppointmentWriteOptions, ClientRepository, EmployeeRepository, SettingsRepository } from './repositories';
 import { LocalStorageRepository } from './local-storage-repository';
 import { SUPABASE_CLIENT } from './supabase-client';
 import type { Appointment, Client, ClientRecurrence, ClientRecurrenceFrequency, Employee, SalonSettings } from '../library/models';
@@ -89,23 +89,23 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
   override async saveAppointment(item: Appointment, options: AppointmentWriteOptions = {}): Promise<void> {
     const client = this.requireClient();
     await this.ensureAppointmentFeatureSchema();
-    const { error } = await client.from('appointments').upsert({
-      id: item.id,
-      client_id: item.clientId || null,
-      client_name: item.clientName,
-      phone: item.phone,
-      appointment_date: item.date,
-      appointment_time: item.time,
-      duration_minutes: item.durationMinutes ?? 30,
-      overlap_acknowledgement: options.overlapAcknowledgement ?? [],
-      service: item.service,
-      notes: item.notes,
-      status: item.status,
-      reminder_consent: item.reminderConsent,
-      created_at: item.createdAt,
-      employee_id: item.employeeId ?? null,
-      employee_name: item.employeeName || 'Admin',
-    });
+    const { error } = await client.from('appointments').upsert(appointmentWritePayload(item, options));
+    if (error) {
+      if (isMissingAppointmentFeatureColumns(error)) {
+        this.appointmentFeatureSchemaReady = false;
+        throw { code: 'APPOINTMENT_FEATURE_MIGRATION_REQUIRED', message: 'Appointment duration/overlap migration is missing.' };
+      }
+      throw error;
+    }
+  }
+
+  override async saveAppointments(entries: AppointmentBatchWriteEntry[]): Promise<void> {
+    if (!entries.length) return;
+    const client = this.requireClient();
+    await this.ensureAppointmentFeatureSchema();
+    const { error } = await client.from('appointments').insert(entries.map(({ appointment, options }) =>
+      appointmentWritePayload(appointment, options),
+    ));
     if (error) {
       if (isMissingAppointmentFeatureColumns(error)) {
         this.appointmentFeatureSchemaReady = false;
@@ -446,6 +446,26 @@ function mapClientRecurrence(row: ClientRow): ClientRecurrence | null {
     return { frequency, day };
   }
   throw new Error('Invalid client recurrence data returned from Supabase.');
+}
+
+function appointmentWritePayload(item: Appointment, options: AppointmentWriteOptions = {}) {
+  return {
+    id: item.id,
+    client_id: item.clientId || null,
+    client_name: item.clientName,
+    phone: item.phone,
+    appointment_date: item.date,
+    appointment_time: item.time,
+    duration_minutes: item.durationMinutes ?? 30,
+    overlap_acknowledgement: options.overlapAcknowledgement ?? [],
+    service: item.service,
+    notes: item.notes,
+    status: item.status,
+    reminder_consent: item.reminderConsent,
+    created_at: item.createdAt,
+    employee_id: item.employeeId ?? null,
+    employee_name: item.employeeName || 'Admin',
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
