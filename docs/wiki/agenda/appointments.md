@@ -23,6 +23,8 @@ source:
     - part: other
       path: src/app/library/domain-utils.ts
     - part: other
+      path: src/app/library/appointment-recurrence.ts
+    - part: other
       path: src/app/library/database-constraints.ts
     - part: repository
       path: src/app/api/supabase-agenda-repository.ts
@@ -40,12 +42,16 @@ source:
     - part: test
       path: src/app/components/dashboard/dashboard.spec.ts
     - part: test
+      path: src/app/library/appointment-recurrence.spec.ts
+    - part: test
+      path: src/app/api/supabase-agenda-repository-schedules.spec.ts
+    - part: test
       path: src/app/api/supabase-agenda-repository-constraints.spec.ts
 ---
 
 ## Short Description
 
-This section describes creating, editing, assigning, and removing salon appointments, including explicit durations, acknowledged overlaps, and confirmed-slot capacity rules.
+This section describes creating, editing, assigning, and removing salon appointments, including explicit durations, recurring series, acknowledged overlaps, and confirmed-slot capacity rules.
 
 ## Description
 
@@ -57,6 +63,8 @@ This section describes appointment records shown for a selected date in the dash
 - Shows appointments for the selected date in time order, grouped into one column for Sissy and one for each registered employee. Columns show appointment counts and remain visible when empty; historical assignments without a current employee record remain visible in a separate historical column. On viewports up to 900 px, the all-people agenda scrolls horizontally with one employee column centered at each snap point and neighboring columns partially visible; single-person view centers the same column. A person selector chooses one agenda or restores all agendas. Employee names remain horizontal. Directional image buttons move to the previous or next calendar day, and the **Oggi** control returns to today.
 - Shows each appointment expanded by default. Its keyboard-accessible disclosure control collapses or reopens only that card: time, client name, a service preview, and any historical status remain visible, while phone, notes, and the message/edit/delete actions collapse with a brief motion and remain inert and hidden from assistive technology. When expanded, service and phone are arranged on separate lines and the mobile action buttons remain together in one non-wrapping row. This is temporary frontend state and does not change appointment data.
 - Manages appointments through a form with required client first name, last name, phone, date, and time. Service, notes, client link, reminder consent, and assignee are also available.
+- For new appointments, **Rendi ricorrente** opens a setup form prefilled from the appointment form with initial date, start time, and service; these values can be changed. The interval is 1, 2, 3, or 4 weeks, the weekday and start time stay fixed, and the expiry date is inclusive. The dashboard generates a separate confirmed appointment for every date, then preflights every occurrence for full-duration schedule coverage, salon-wide start-time capacity, and same-person overlaps. If the schedule relation is missing, recurrence validation uses the documented default schedule slots (08:30–20:00) rather than skipping the schedule check; it does not try to persist default schedule rows without the table. Any invalid occurrence blocks the whole series. If overlaps exist, one confirmation lists the conflicts across the series and the exact acknowledged snapshots are attached to their corresponding rows. Supabase receives one multi-row insert statement, so a database rejection does not leave only part of the appointment series. The appointments are materialized as individual rows; there is no separate series record or series-wide edit/delete action.
+- The active dashboard does not store appointment records in LocalStorage or fall back to browser persistence when Supabase is unavailable; repository reads and writes require the Supabase client. Legacy appointment/client LocalStorage keys are not loaded by the active repository.
 - Opens the appointment form dialog at the top of the viewport and centers its close icon in a fixed 44 × 44 px button.
 - Opens a new appointment with no client selected and blank client-detail fields; explicitly selecting a saved client fills those details, while choosing the empty “Nuova cliente” option clears them. This TODO is complete; remaining requests are in the [project TODO](../../todo).
 - **Modifica turno** edits the selected calendar date for Sissy or one active employee. Split shifts and days off are supported. When no schedule is saved for that person/date, the default is 08:30–20:00, with appointment starts every 30 minutes through 19:30. Saving an explicit schedule, including a day off, overrides that default. Archived and historical columns remain readable and cannot be booked.
@@ -77,7 +85,7 @@ This section describes appointment records shown for a selected date in the dash
 
 ## Interfaces And Protocols
 
-The operator uses the date picker, appointment form, and card actions. The dashboard validates the requested confirmed interval before saving, checks whether a phone already belongs to a client when adding it to the directory, and presents the overlap dialog before an acknowledged write. It then saves the client only if needed and saves the appointment through the repository. The form blocks edits and repeat submissions while saving. If the client insert fails, its error is shown inline; if the client is saved but the appointment fails, the form keeps the saved client linked and explains how to retry without duplicating it. Appointment success appears in a dismissible toast; form validation, slot conflicts, overlap confirmation and delete failures use operation-specific messages. The Supabase collection reads request exact counts and fetch stable 500-row pages; these reads are not a transaction snapshot. Live persistence depends on backend configuration and policies. Frontend availability and duplicate checks are preflights only: database triggers remain authoritative for concurrent capacity, overlap and work-schedule writes.
+The operator uses the date picker, appointment form, and card actions. For a recurring series, the dashboard materializes each date as an appointment and validates all occurrences before writing; overlap confirmation is collected for the complete series, then the repository sends one batch insert to Supabase. The dashboard validates the requested confirmed interval before saving, checks whether a phone already belongs to a client when adding it to the directory, and presents the overlap dialog before an acknowledged write. It then saves the client only if needed and saves the appointment through the repository. The form blocks edits and repeat submissions while saving. If the client insert fails, its error is shown inline; if the client is saved but the appointment fails, the form keeps the saved client linked and explains how to retry without duplicating it. Appointment success appears in a dismissible toast; form validation, slot conflicts, overlap confirmation and delete failures use operation-specific messages. The Supabase collection reads request exact counts and fetch stable 500-row pages; these reads are not a transaction snapshot. Live persistence depends on backend configuration and policies; there is no browser-storage fallback for appointment or client data. Frontend availability and duplicate checks are preflights only: database triggers remain authoritative for concurrent capacity, overlap and work-schedule writes.
 
 ## Dependencies And Relationships
 
@@ -96,13 +104,16 @@ L’agenda mostra gli appuntamenti della data selezionata, divisi per Sissy e pe
 2. Inserisci nome, cognome e telefono della cliente. Seleziona una cliente salvata per precompilare i dati oppure scegli **Nuova cliente** per svuotare i campi.
 3. Se la nuova cliente deve comparire nella rubrica, seleziona **Aggiungi anche alla Rubrica Clienti**.
 4. Scegli data, ora di inizio, ora di fine e persona assegnata. La durata predefinita è di 30 minuti; puoi selezionare intervalli più lunghi di mezz’ora in mezz’ora, entro il turno. Inserisci, se necessario, servizio, note e consenso WhatsApp.
-5. Scegli **Salva appuntamento**. Durante una modifica, scegli **Salva modifiche**.
+5. Se vuoi una serie, seleziona **Rendi ricorrente**. Nella finestra puoi correggere data iniziale, ora e servizio, scegliere di ripetere ogni 1, 2, 3 o 4 settimane e impostare la data di scadenza. La scadenza è inclusiva; gli appuntamenti mantengono lo stesso giorno della settimana e la stessa ora.
+6. Scegli **Salva appuntamento**. Durante una modifica, scegli **Salva modifiche**.
 
 Inserisci un numero italiano senza prefisso: l’app aggiunge `+39` e rifiuta prefissi internazionali diversi. Data e ora sono selezionate con i controlli disponibili nel modulo.
 
 Quando la gestione dei turni è disponibile, **Modifica turno** permette di impostare una o più fasce per la persona e la data selezionate. Per una pausa crea due fasce; per un giorno di riposo non inserirne. In **Orari liberi**, scegli una mezz’ora per aprire il modulo con data, ora e persona già selezionate. In assenza di turni personalizzati l’app usa la disponibilità predefinita; un turno salvato o un giorno di riposo la sostituisce.
 
 Per lo stesso giorno e ora possono esserci al massimo tre appuntamenti confermati. La stessa persona può seguire più clienti in intervalli sovrapposti: prima del salvataggio l’app mostra gli appuntamenti già presenti e l’intervallo della nuova prenotazione. Scegli **Conferma comunque** solo se vuoi accettare la sovrapposizione; senza conferma l’appuntamento non viene salvato. Se l’agenda cambia durante il salvataggio, l’app aggiorna l’elenco: se restano sovrapposizioni diverse, chiede una nuova conferma; se non ne restano, invita a controllare i dati e salvare di nuovo. Gli appuntamenti annullati o completati non occupano la fascia. Il database precedente non registrava l’ora di fine: dopo la migrazione gli appuntamenti esistenti avranno una durata iniziale di 30 minuti. Correggi la durata degli appuntamenti più lunghi prima di fare affidamento sugli avvisi di sovrapposizione. Se la persona assegnata è stata archiviata, l’app conserva la sua indicazione negli appuntamenti storici.
+
+Per una serie, i controlli si applicano a ogni data: se anche un solo appuntamento non rispetta disponibilità o capacità, oppure una sovrapposizione non viene confermata, la serie non viene salvata parzialmente. Se i turni personalizzati non sono disponibili, il controllo usa le fasce predefinite dalle 08:30 alle 20:00. Quando esistono sovrapposizioni, la finestra elenca i conflitti e la conferma riguarda l’intera serie. Le occorrenze sono appuntamenti distinti: non esiste una modifica o eliminazione dell’intera serie dopo il salvataggio.
 
 #### Consultare e modificare
 

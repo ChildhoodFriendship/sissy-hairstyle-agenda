@@ -18,7 +18,7 @@ The wiki is organized into the [agenda area](agenda/overview.md), which document
 
 - Manages client, employee, appointment, service, and salon-preference records through the configured agenda repository; `public.salon_services` and `public.salon_settings` are owner-scoped with RLS.
 - Shows only “Agenda” as the agenda page heading, without the promotional eyebrow or subtitle; the dashboard header omits the “Area riservata” label.
-- Assigns confirmed appointments to Sissy or one saved employee, with a maximum of three appointments per date/time slot.
+- Assigns confirmed appointments to Sissy or one saved employee, with a maximum of three appointments per date/time slot; new appointments can also be created as weekly series with an inclusive expiry and one batch write.
 - Registers accounts with username, email, and password and accepts username/password login through a Supabase Edge Function.
 - Shows a dedicated email-based password recovery page.
 - Prefills appointment contact details when the operator selects a saved client.

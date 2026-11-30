@@ -10,6 +10,18 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-11-29 — recurring appointment series (static-only)
+
+- Added a weekly recurrence date helper, prefilled/editable setup dialog, per-occurrence preflight for duration/work schedule/capacity/overlap, whole-series overlap confirmation, and batch persistence. Supabase uses one multi-row insert statement. An initial standalone LocalStorage batch implementation was subsequently removed; appointments remain separate rows and there is no series-wide edit/delete metadata.
+- Updated the canonical appointments Wiki, agenda overview, project overview, TODO, and generated Italian manual from Wiki source. No database migration or remote service was changed or checked.
+- Tests were added but not run at the user's explicit request. Build, typecheck, browser rendering, live Supabase trigger/schema verification, and deployment were not checked. Static checks passed: `npm run validate-wiki`, `python scripts/generate_user_manual.py --check`, and `git diff --check`.
+
+### 2026-11-30 — removed local appointment/client persistence
+
+- Removed the standalone `LocalStorageRepository` implementation for appointments, clients, backups, and demo records; `SupabaseAgendaRepository` no longer inherits browser-data persistence methods and has no local fallback for those records.
+- Retained `LegacySalonSettingsStorage` solely to read, validate, and remove the old `sissy-agenda-settings-v1` record during migration to Supabase. Theme preference and the Supabase Auth session remain browser-side.
+- Updated repository tests and the canonical agenda/settings Wiki. Tests were not run per the static-only/no-test instruction; build and typecheck were not run. No database or deployment action.
+
 ### 2026-11-25 — appointment duration and overlap preparation
 
 - Added explicit appointment end-time selection (30–720 minutes), interval display, same-person overlap warning/confirmation, and source tests. Added a guarded one-time SQL migration to persist duration, preserve the three-per-start capacity, validate full-shift coverage, and reject unacknowledged overlaps under transaction locks. At preparation time, the migration and matching `.txt` copy had not been applied to Supabase.

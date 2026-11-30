@@ -15,9 +15,15 @@ export interface AppointmentWriteOptions {
   overlapAcknowledgement?: AppointmentOverlapAcknowledgement[];
 }
 
+export interface AppointmentBatchItem {
+  appointment: Appointment;
+  options?: AppointmentWriteOptions;
+}
+
 export interface AppointmentRepository {
   listAppointments(): Promise<Appointment[]>;
   saveAppointment(appointment: Appointment, options?: AppointmentWriteOptions): Promise<void>;
+  saveAppointments(items: readonly AppointmentBatchItem[]): Promise<void>;
   deleteAppointment(id: string): Promise<void>;
 }
 

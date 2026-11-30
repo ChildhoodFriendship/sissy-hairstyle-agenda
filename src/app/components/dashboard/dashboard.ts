@@ -6,8 +6,9 @@ import { DEFAULT_WORK_SLOTS, canScheduleAppointment, freeTimesForPerson, type Da
 import { it } from '../../../bundle/it';
 import { AuthService } from '../../api/auth.service';
 import { SupabaseAgendaRepository } from '../../api/supabase-agenda-repository';
-import type { AppointmentOverlapAcknowledgement } from '../../api/repositories';
+import type { AppointmentBatchItem, AppointmentOverlapAcknowledgement } from '../../api/repositories';
 import type { Appointment, Client, Employee, SalonSettings } from '../../library/models';
+import { appointmentRecurrenceDates } from '../../library/appointment-recurrence';
 import { DEFAULT_APPOINTMENT_DURATION_MINUTES, MAX_APPOINTMENT_DURATION_MINUTES, addMinutesToTime, appointmentDurationFromTimes, appointmentDurationMinutes, findAppointmentOverlaps, formatAppointmentTimeRange, isAppointmentSlotAtCapacity, normalizePhoneNumber, phoneForDisplay, renderMessageTemplate } from '../../library/domain-utils';
 import { DATABASE_LIMITS, databaseConstraintMessage, isUniqueConstraintViolation, validateAppointmentDuration, validateAppointmentTime, validateName, validateServiceName, validateWorkSlots } from '../../library/database-constraints';
 import { initialDarkMode, saveThemePreference, syncThemeColor } from '../../library/theme';
@@ -17,6 +18,8 @@ const LEGACY_EMPLOYEE_ASSIGNMENT = '__legacy_employee_assignment__';
  type View = 'agenda' | 'clients' | 'employees' | 'settings';
 type AgendaColumn = { id: string; name: string; appointments: Appointment[]; bookable: boolean; freeTimes: string[] };
 type ShiftEditor = { name: string; schedule: DailyWorkSchedule };
+type AppointmentRecurrenceDraft = { startDate: string; time: string; service: string; intervalWeeks: number; endDate: string };
+type RecurringOverlap = { appointment: Appointment; overlaps: Appointment[] };
 type PendingConfirmation = { title: string; message: string; confirmLabel: string; dismissLabel?: string; action: () => Promise<void> };
 
 @Component({
@@ -38,7 +41,7 @@ type PendingConfirmation = { title: string; message: string; confirmLabel: strin
       </aside>
       <main class="main">
         <header class="topbar"><div class="mobile-brand"><span class="brand-mark">S</span> Agenda Sissy</div><button class="theme-toggle" type="button" (click)="toggleTheme()">{{ darkMode() ? '☀ Modalità chiara' : '☾ Modalità scura' }}</button><button class="mobile-logout" (click)="logout()">Esci</button></header>
-        @if (storageWarning()) { <div class="notice warning" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ copy.common.localStorageError }} Puoi continuare a usare questa schermata, ma i dati potrebbero non essere salvati.</div> }
+        @if (storageWarning()) { <div class="notice warning" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ copy.common.legacyStorageWarning }}</div> }
         @if (notice()) { <div class="toast" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="status" aria-live="polite"><span>{{ notice() }}</span><button type="button" aria-label="Chiudi notifica" (click)="dismissNotice()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div> }
         @if (pendingConfirmation(); as confirmation) {
           <app-confirmation-dialog animate.leave="confirmation-leave" [title]="confirmation.title" [message]="confirmation.message"
@@ -141,7 +144,15 @@ type PendingConfirmation = { title: string; message: string; confirmLabel: strin
       <label>{{ copy.agenda.appointmentEnd }} *<select name="endTime" required [ngModel]="draft.endTime" (ngModelChange)="changeDraftEndTime($event)"><option value="">Scegli l’ora di fine</option>@for (option of formEndTimes(); track option.value) {<option [value]="option.value">{{ option.label }}</option>}</select></label>
       @if (draft.time && !formEndTimes().length) {<small role="status">{{ copy.agenda.noEndTimes }}</small>}
       </div>
-      <label>Servizio<select name="service" [(ngModel)]="draft.service"><option value="">Nessun servizio indicato</option>@for(service of settingsDraft.services;track service){<option [value]="service">{{ service }}</option>}</select></label><label>Note<textarea name="notes" rows="3" [(ngModel)]="draft.notes"></textarea></label><label class="check"><input type="checkbox" name="reminderConsent" [(ngModel)]="draft.reminderConsent" /><span>Il cliente ha acconsentito a ricevere promemoria WhatsApp</span></label>@if(formError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ formError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="appointmentSaving()" (click)="closeForm()">Annulla</button><button class="primary" type="submit" [disabled]="appointmentSaving()">{{ appointmentSaving() ? 'Salvataggio…' : (editingId() ? 'Salva modifiche' : 'Salva appuntamento') }}</button></div></form></section></div> }
+      <label>Servizio<select name="service" [ngModel]="draft.service" (ngModelChange)="changeDraftService($event)"><option value="">Nessun servizio indicato</option>@for(service of settingsDraft.services;track service){<option [value]="service">{{ service }}</option>}</select></label>
+      @if (!editingId()) {
+        <section class="recurrence-option" aria-label="Ricorrenza dell’appuntamento">
+          <label class="check"><input type="checkbox" name="recurrenceEnabled" [ngModel]="recurrenceEnabled()" (ngModelChange)="toggleRecurrence($event)" /><span>Rendi ricorrente</span></label>
+          @if (recurrenceEnabled() && recurrenceConfigured()) { <p class="recurrence-summary">{{ recurrenceSummary() }}</p><button type="button" class="text-button" (click)="openRecurrenceSetup()">Modifica ricorrenza</button> }
+        </section>
+      }
+      <label>Note<textarea name="notes" rows="3" [(ngModel)]="draft.notes"></textarea></label><label class="check"><input type="checkbox" name="reminderConsent" [(ngModel)]="draft.reminderConsent" /><span>Il cliente ha acconsentito a ricevere promemoria WhatsApp</span></label>@if(formError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ formError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="appointmentSaving()" (click)="closeForm()">Annulla</button><button class="primary" type="submit" [disabled]="appointmentSaving()">{{ appointmentSaving() ? 'Salvataggio…' : (editingId() ? 'Salva modifiche' : 'Salva appuntamento') }}</button></div></form></section></div> }
+    @if (recurrenceDialogOpen()) { <div class="scrim recurrence-scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeRecurrenceSetup()"><section class="dialog recurrence-dialog" role="dialog" aria-modal="true" aria-labelledby="recurrence-title" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="closeRecurrenceSetup()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">APPUNTAMENTO RICORRENTE</p><h2 id="recurrence-title">Imposta la serie</h2><p class="subtitle">La serie manterrà lo stesso giorno della settimana e lo stesso orario.</p><form (submit)="$event.preventDefault(); applyRecurrenceSetup()"><div class="two-fields"><label>Data iniziale *<input name="recurrenceStartDate" type="date" required [ngModel]="recurrenceDraft.startDate" (ngModelChange)="recurrenceDraft.startDate = $event" /></label><label>Ora *<input name="recurrenceTime" type="time" required step="1800" [ngModel]="recurrenceDraft.time" (ngModelChange)="recurrenceDraft.time = $event" /></label></div><div class="two-fields"><label>Servizio<select name="recurrenceService" [ngModel]="recurrenceDraft.service" (ngModelChange)="recurrenceDraft.service = $event"><option value="">Nessun servizio indicato</option>@for(service of settingsDraft.services;track service){<option [value]="service">{{ service }}</option>}</select></label><label>Ripeti ogni<select name="recurrenceInterval" [ngModel]="recurrenceDraft.intervalWeeks" (ngModelChange)="recurrenceDraft.intervalWeeks = +$event"><option [ngValue]="1">1 settimana</option><option [ngValue]="2">2 settimane</option><option [ngValue]="3">3 settimane</option><option [ngValue]="4">4 settimane</option></select></label></div><label>Scadenza *<input name="recurrenceEndDate" type="date" required [min]="recurrenceDraft.startDate" [ngModel]="recurrenceDraft.endDate" (ngModelChange)="recurrenceDraft.endDate = $event" /></label>@if (recurrenceError()) { <p class="form-error" role="alert">{{ recurrenceError() }}</p> }<div class="dialog-actions"><button class="secondary" type="button" (click)="closeRecurrenceSetup()">Annulla</button><button class="primary" type="submit">Applica</button></div></form></section></div> }
     @if(reminderEditorOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="reminderEditorOpen.set(false)"><section class="dialog reminder-dialog" role="dialog" aria-modal="true" aria-labelledby="reminder-editor-title" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="reminderEditorOpen.set(false)" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">PROMEMORIA WHATSAPP</p><h2 id="reminder-editor-title">Crea il tuo messaggio</h2><p class="subtitle">Scrivi come parleresti alla cliente. Per aggiungere un dato, premi uno dei pulsanti qui sotto: verrà inserito nel punto in cui si trova il cursore.</p><label>Il tuo messaggio<textarea #reminderEditor name="reminder" rows="5" [(ngModel)]="settingsDraft.messageTemplates.reminder"></textarea></label><div class="placeholder-tools" aria-label="Dati da inserire nel messaggio"><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{nome}')">Nome cliente</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{data}')">Data appuntamento</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{ora}')">Ora</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{servizio}')">Servizio</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{salone}')">Nome salone</button></div><section class="reminder-preview" aria-live="polite"><h3>Anteprima di esempio</h3><p>{{ reminderPreview() }}</p></section><div class="dialog-actions"><button class="primary" type="button" (click)="reminderEditorOpen.set(false)">Fatto</button></div></section></div> }
     @if(employeeFormOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeEmployeeForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="employee-form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="employeeSaving()" (click)="closeEmployeeForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">PERSONALE</p><h2 id="employee-form-title">{{ editingEmployee() ? 'Modifica dipendente' : 'Aggiungi dipendente' }}</h2><form [attr.aria-busy]="employeeSaving()" [attr.inert]="employeeSaving() ? '' : null" (submit)="$event.preventDefault(); saveEmployee()"><label>Nome *<input name="employeeFirstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="employeeDraft.firstName" /></label><label>Cognome *<input name="employeeLastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="employeeDraft.lastName" /></label>@if(employeeFormError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ employeeFormError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="employeeSaving()" (click)="closeEmployeeForm()">Annulla</button><button class="primary" type="submit" [disabled]="employeeSaving()">{{ employeeSaving() ? 'Salvataggio…' : 'Salva dipendente' }}</button></div></form></section></div> }\n    @if(clientFormOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeClientForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="client-form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="clientSaving()" (click)="closeClientForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">RUBRICA CLIENTI</p><h2 id="client-form-title">{{ editingClient() ? 'Modifica cliente' : 'Aggiungi cliente' }}</h2><p class="subtitle">Inserisci i dati della cliente.</p><form [attr.aria-busy]="clientSaving()" [attr.inert]="clientSaving() ? '' : null" (submit)="$event.preventDefault(); saveClient()"><label>Nome *<input name="firstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="clientDraft.firstName" /></label><label>Cognome *<input name="lastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="clientDraft.lastName" /></label><label>Telefono *<input name="clientPhone" type="tel" maxlength="24" required autocomplete="tel" placeholder="333 1234567" [ngModel]="clientDraft.phone" (ngModelChange)="clientDraft.phone = phoneForDisplay($event)" /></label><label>Note<textarea name="clientNotes" rows="2" [(ngModel)]="clientDraft.notes"></textarea></label><label class="check"><input type="checkbox" name="clientConsent" [(ngModel)]="clientDraft.whatsappConsent" /><span>Consenso WhatsApp registrato</span></label>@if(clientFormError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ clientFormError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="clientSaving()" (click)="closeClientForm()">Annulla</button><button class="primary" type="submit" [disabled]="clientSaving()">{{ clientSaving() ? 'Salvataggio…' : 'Salva cliente' }}</button></div></form></section></div> }
   `,
@@ -174,6 +185,12 @@ export class Dashboard {
   protected readonly settings = signal<SalonSettings>({ salonName: 'Il tuo salone', defaultCountryCode: '+39', services: [], businessHours: { open: '', close: '', closedDays: [] }, messageTemplates: { confirmation: 'Ciao {nome}, il tuo appuntamento è fissato per {data} alle {ora}. A presto! — {salone}', reminder: 'Buongiorno {nome}, le ricordo il suo appuntamento il {data} alle {ora}. A presto! — {salone}' }, demoDataEnabled: false });
   protected settingsDraft: SalonSettings = structuredClone(this.settings());
   protected readonly formOpen = signal(false);
+  protected readonly recurrenceEnabled = signal(false);
+  protected readonly recurrenceConfigured = signal(false);
+  protected readonly recurrenceDialogOpen = signal(false);
+  protected readonly recurrenceError = signal('');
+  protected readonly recurrenceDraft: AppointmentRecurrenceDraft = { startDate: '', time: '', service: '', intervalWeeks: 1, endDate: '' };
+  private recurrenceDraftBeforeEdit: AppointmentRecurrenceDraft | null = null;
   protected readonly reminderEditorOpen = signal(false);
   protected readonly clientFormOpen = signal(false);
   protected readonly employeeFormOpen = signal(false);
@@ -333,13 +350,25 @@ export class Dashboard {
     this.draft.date = date;
     this.draft.time = '';
     this.draft.endTime = '';
+    if (this.recurrenceEnabled()) {
+      this.recurrenceDraft.startDate = date;
+      if (!this.recurrenceDraft.endDate || this.recurrenceDraft.endDate < date) this.recurrenceDraft.endDate = date;
+    }
     void this.fetchHours(date);
   }
   protected changeDraftTime(time: string): void {
+    const duration = this.recurrenceEnabled()
+      ? appointmentDurationFromTimes(this.draft.time, this.draft.endTime) ?? DEFAULT_APPOINTMENT_DURATION_MINUTES
+      : DEFAULT_APPOINTMENT_DURATION_MINUTES;
     this.draft.time = time;
-    this.draft.endTime = time ? addMinutesToTime(time, DEFAULT_APPOINTMENT_DURATION_MINUTES) : '';
+    this.draft.endTime = time ? addMinutesToTime(time, duration) : '';
+    if (this.recurrenceEnabled()) this.recurrenceDraft.time = time;
   }
   protected changeDraftEndTime(time: string): void { this.draft.endTime = time; }
+  protected changeDraftService(service: string): void {
+    this.draft.service = service;
+    if (this.recurrenceEnabled()) this.recurrenceDraft.service = service;
+  }
   protected changeDraftPerson(id: string | null): void {
     this.draft.employeeId = id;
     this.draft.time = '';
@@ -418,7 +447,95 @@ export class Dashboard {
     this.notice.set('');
   }
 
-  protected openForm(): void { if (this.appointmentSaving()) return; this.editingId.set(''); this.editingAppointment.set(null); Object.assign(this.draft, this.emptyDraft()); this.draft.date = this.selectedDate(); void this.fetchHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
+  protected openForm(): void {
+    if (this.appointmentSaving()) return;
+    this.editingId.set('');
+    this.editingAppointment.set(null);
+    Object.assign(this.draft, this.emptyDraft());
+    this.resetRecurrence();
+    this.draft.date = this.selectedDate();
+    void this.fetchHours(this.draft.date);
+    this.formError.set('');
+    this.formOpen.set(true);
+  }
+  private resetRecurrence(): void {
+    this.recurrenceEnabled.set(false);
+    this.recurrenceConfigured.set(false);
+    this.recurrenceDialogOpen.set(false);
+    this.recurrenceError.set('');
+    this.recurrenceDraftBeforeEdit = null;
+    Object.assign(this.recurrenceDraft, { startDate: '', time: '', service: '', intervalWeeks: 1, endDate: '' });
+  }
+  protected toggleRecurrence(enabled: boolean): void {
+    if (!enabled || this.editingId()) {
+      this.resetRecurrence();
+      return;
+    }
+    this.recurrenceEnabled.set(true);
+    this.recurrenceConfigured.set(false);
+    this.recurrenceError.set('');
+    Object.assign(this.recurrenceDraft, {
+      startDate: this.draft.date,
+      time: this.draft.time,
+      service: this.draft.service,
+      intervalWeeks: 1,
+      endDate: this.draft.date,
+    });
+    this.recurrenceDialogOpen.set(true);
+  }
+  protected openRecurrenceSetup(): void {
+    if (this.recurrenceEnabled()) {
+      this.recurrenceError.set('');
+      this.recurrenceDraftBeforeEdit = this.recurrenceConfigured() ? { ...this.recurrenceDraft } : null;
+      this.recurrenceDialogOpen.set(true);
+    }
+  }
+  protected closeRecurrenceSetup(): void {
+    this.recurrenceDialogOpen.set(false);
+    this.recurrenceError.set('');
+    if (this.recurrenceConfigured() && this.recurrenceDraftBeforeEdit) Object.assign(this.recurrenceDraft, this.recurrenceDraftBeforeEdit);
+    this.recurrenceDraftBeforeEdit = null;
+    if (!this.recurrenceConfigured()) this.recurrenceEnabled.set(false);
+  }
+  protected applyRecurrenceSetup(): void {
+    this.recurrenceError.set('');
+    const dates = appointmentRecurrenceDates(
+      this.recurrenceDraft.startDate,
+      this.recurrenceDraft.intervalWeeks,
+      this.recurrenceDraft.endDate,
+    );
+    if (!dates.length) {
+      this.recurrenceError.set('Controlla le date e la frequenza della serie.');
+      return;
+    }
+    const timeError = validateAppointmentTime(this.recurrenceDraft.time);
+    if (timeError) { this.recurrenceError.set(timeError); return; }
+    const service = this.recurrenceDraft.service.trim();
+    const serviceError = service ? validateServiceName(service) : null;
+    if (serviceError) { this.recurrenceError.set(serviceError); return; }
+
+    const duration = appointmentDurationFromTimes(this.draft.time, this.draft.endTime) ?? DEFAULT_APPOINTMENT_DURATION_MINUTES;
+    const endTime = addMinutesToTime(this.recurrenceDraft.time, duration);
+    if (!endTime || !validateAppointmentDuration(duration)) {
+      this.recurrenceError.set('La durata dell’appuntamento non è valida per la serie.');
+      return;
+    }
+    this.draft.date = this.recurrenceDraft.startDate;
+    this.draft.time = this.recurrenceDraft.time;
+    this.draft.endTime = endTime;
+    this.draft.service = service;
+    this.recurrenceDraft.service = service;
+    this.recurrenceConfigured.set(true);
+    this.recurrenceDraftBeforeEdit = null;
+    this.recurrenceDialogOpen.set(false);
+    this.formError.set('');
+    void this.fetchHours(this.draft.date);
+  }
+  protected recurrenceSummary(): string {
+    const dates = appointmentRecurrenceDates(this.recurrenceDraft.startDate, this.recurrenceDraft.intervalWeeks, this.recurrenceDraft.endDate);
+    const frequency = this.recurrenceDraft.intervalWeeks === 1 ? 'settimana' : 'settimane';
+    return `${dates.length} appuntamenti · ogni ${this.recurrenceDraft.intervalWeeks} ${frequency} · fino al ${this.displayDate(this.recurrenceDraft.endDate)}`;
+  }
   protected addEmployee(): void { if (this.employeeSaving()) return; this.editingEmployee.set(null); this.employeeDraft.firstName = ''; this.employeeDraft.lastName = ''; this.employeeFormError.set(''); this.employeeFormOpen.set(true); }
   protected editEmployee(employee: Employee): void { if (this.employeeSaving()) return; this.editingEmployee.set(employee); this.employeeDraft.firstName = employee.firstName; this.employeeDraft.lastName = employee.lastName; this.employeeFormError.set(''); this.employeeFormOpen.set(true); }
   protected closeEmployeeForm(): void { if (this.employeeSaving()) return; this.employeeFormOpen.set(false); this.employeeFormError.set(''); }
@@ -494,8 +611,8 @@ export class Dashboard {
   protected selectMobileAgendaView(value: string): void { if (value === 'all') { this.singleAgendaView.set(false); return; } this.selectedAgendaColumnId.set(value); this.singleAgendaView.set(true); }
   protected toggleAppointment(id: string): void { this.collapsedAppointments.update((collapsed) => { const next = new Set(collapsed); if (next.has(id)) next.delete(id); else next.add(id); return next; }); }
   protected selectAgendaColumn(id: string): void { this.selectedAgendaColumnId.set(id); }
-  protected closeForm(): void { if (this.appointmentSaving()) return; this.formOpen.set(false); this.editingAppointment.set(null); this.formError.set(''); void this.fetchHours(this.selectedDate()); }
-  protected edit(item: Appointment): void { this.editingId.set(item.id); this.editingAppointment.set(item); const parts = item.clientName.trim().split(/\s+/); const linkedClient = this.clients().find((client) => client.id === item.clientId); Object.assign(this.draft, this.emptyDraft(), {clientId:item.clientId,clientName:item.clientName,firstName:parts.shift()||'',lastName:parts.join(' ')||parts[0]||'',phone:phoneForDisplay(item.phone),date:item.date,time:item.time,endTime:addMinutesToTime(item.time, appointmentDurationMinutes(item.durationMinutes)),service:item.service,notes:item.notes,reminderConsent:item.reminderConsent,addToContacts:Boolean(linkedClient),employeeId:item.employeeId??(item.employeeName&&item.employeeName!=='Admin'?LEGACY_EMPLOYEE_ASSIGNMENT:null)}); void this.fetchHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
+  protected closeForm(): void { if (this.appointmentSaving()) return; this.formOpen.set(false); this.editingAppointment.set(null); this.resetRecurrence(); this.formError.set(''); void this.fetchHours(this.selectedDate()); }
+  protected edit(item: Appointment): void { this.resetRecurrence(); this.editingId.set(item.id); this.editingAppointment.set(item); const parts = item.clientName.trim().split(/\s+/); const linkedClient = this.clients().find((client) => client.id === item.clientId); Object.assign(this.draft, this.emptyDraft(), {clientId:item.clientId,clientName:item.clientName,firstName:parts.shift()||'',lastName:parts.join(' ')||parts[0]||'',phone:phoneForDisplay(item.phone),date:item.date,time:item.time,endTime:addMinutesToTime(item.time, appointmentDurationMinutes(item.durationMinutes)),service:item.service,notes:item.notes,reminderConsent:item.reminderConsent,addToContacts:Boolean(linkedClient),employeeId:item.employeeId??(item.employeeName&&item.employeeName!=='Admin'?LEGACY_EMPLOYEE_ASSIGNMENT:null)}); void this.fetchHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
   protected startAppointment(client: Client): void { this.openForm(); this.selectAppointmentClient(client.id); this.view.set('agenda'); }
   protected editClient(client: Client): void {
     if (this.clientSaving()) return;
@@ -558,6 +675,10 @@ export class Dashboard {
   }
   protected async saveAppointment(overlapAcknowledgement: AppointmentOverlapAcknowledgement[] = []): Promise<void> {
     if (this.appointmentSaving()) return;
+    if (this.recurrenceEnabled()) {
+      await this.saveRecurringAppointments(overlapAcknowledgement);
+      return;
+    }
     this.formError.set('');
     const phone = normalizePhoneNumber(this.draft.phone, '+39');
     if (!phone.e164) { this.formError.set(phone.error ?? this.copy.form.invalidPhone); return; }
@@ -751,6 +872,244 @@ export class Dashboard {
     } finally {
       this.appointmentSaving.set(false);
     }
+  }
+  private async saveRecurringAppointments(overlapAcknowledgement: AppointmentOverlapAcknowledgement[] = []): Promise<void> {
+    this.formError.set('');
+    if (!this.recurrenceConfigured()) {
+      this.formError.set('Completa le impostazioni della ricorrenza prima di salvare.');
+      this.openRecurrenceSetup();
+      return;
+    }
+    const dates = appointmentRecurrenceDates(
+      this.recurrenceDraft.startDate,
+      this.recurrenceDraft.intervalWeeks,
+      this.recurrenceDraft.endDate,
+    );
+    if (!dates.length || dates[0] !== this.draft.date || this.recurrenceDraft.time !== this.draft.time ||
+        this.recurrenceDraft.service.trim() !== this.draft.service.trim()) {
+      this.formError.set('Applica le modifiche alle impostazioni della ricorrenza prima di salvare.');
+      return;
+    }
+    const phone = normalizePhoneNumber(this.draft.phone, '+39');
+    if (!phone.e164) { this.formError.set(phone.error ?? this.copy.form.invalidPhone); return; }
+    const firstName = this.draft.firstName.trim();
+    const lastName = this.draft.lastName.trim();
+    const nameError = validateName(firstName, 'Nome') ?? validateName(lastName, 'Cognome');
+    if (nameError) { this.formError.set(nameError); return; }
+    const clientName = `${firstName} ${lastName}`;
+    if (Array.from(clientName).length > DATABASE_LIMITS.appointmentName) {
+      this.formError.set(`Il nome completo della cliente non può superare ${DATABASE_LIMITS.appointmentName} caratteri.`);
+      return;
+    }
+    if (!this.draft.date || !this.draft.time || !this.draft.endTime) { this.formError.set(this.copy.form.required); return; }
+    const timeError = validateAppointmentTime(this.draft.time);
+    if (timeError) { this.formError.set(timeError); return; }
+    const durationMinutes = appointmentDurationFromTimes(this.draft.time, this.draft.endTime);
+    if (durationMinutes === null) {
+      this.formError.set('L’ora di fine deve essere successiva all’inizio e a intervalli di mezz’ora.');
+      return;
+    }
+    const durationError = validateAppointmentDuration(durationMinutes);
+    if (durationError) { this.formError.set(durationError); return; }
+    const service = this.draft.service.trim();
+    const serviceError = service ? validateServiceName(service) : null;
+    if (serviceError) { this.formError.set(serviceError); return; }
+
+    const employee = this.employees().find((item) => item.id === this.draft.employeeId);
+    const legacyEmployeeName = this.legacyEmployeeName();
+    const requestedEmployeeId = this.draft.employeeId === LEGACY_EMPLOYEE_ASSIGNMENT ? null : this.draft.employeeId ?? null;
+    const requestedEmployeeName = legacyEmployeeName ?? (employee ? `${employee.firstName} ${employee.lastName}` : 'Admin');
+    const now = new Date().toISOString();
+    const occurrences: Appointment[] = dates.map((date) => ({
+      id: crypto.randomUUID(),
+      clientId: '',
+      clientName,
+      phone: phone.e164,
+      date,
+      time: this.draft.time,
+      durationMinutes,
+      service,
+      notes: this.draft.notes.trim(),
+      status: 'confirmed',
+      reminderConsent: this.draft.reminderConsent,
+      createdAt: now,
+      employeeId: employee?.id ?? null,
+      employeeName: legacyEmployeeName ?? (employee ? `${employee.firstName} ${employee.lastName}` : 'Admin'),
+    }));
+    const overlapChecks: RecurringOverlap[] = [];
+    const defaultSchedules: DailyWorkSchedule[] = [];
+    let scheduleFeatureAvailable = this.shiftState() !== 'missing';
+    const scheduleRows = new Map<string, DailyWorkSchedule[]>();
+    let latestAppointments: Appointment[] = [];
+    let matchedClient = this.clients().find((item) => item.id === this.draft.clientId) || this.clients().find((item) =>
+      item.phone === phone.e164 || normalizePhoneNumber(item.phone, '+39').e164 === phone.e164);
+    let clientSaveAttempted = false;
+    let clientSaved = false;
+    let saveStage: 'appointment' | 'client' | 'schedule' = 'appointment';
+
+    this.appointmentSaving.set(true);
+    try {
+      await this.repo.ensureAppointmentFeatureSchema();
+      latestAppointments = await this.repo.listAppointments();
+      for (const occurrence of occurrences) {
+        let schedules: DailyWorkSchedule[] = [];
+        if (scheduleFeatureAvailable) {
+          try {
+            schedules = await this.repo.listWorkSchedules(occurrence.date);
+            scheduleRows.set(occurrence.date, schedules);
+          } catch (error) {
+            const code = (error as { code?: string } | null)?.code;
+            if ((code === 'PGRST205' || code === '42P01') && scheduleRows.size === 0) {
+              scheduleFeatureAvailable = false;
+              this.shiftState.set('missing');
+            } else {
+              throw error;
+            }
+          }
+        }
+        if (occurrence.status === 'confirmed') {
+          if (!canScheduleAppointment(schedules, occurrence.date, requestedEmployeeId, occurrence.time, durationMinutes)) {
+            this.formError.set(`L’orario ${occurrence.time} del ${this.displayDate(occurrence.date)} non rientra nei turni della persona selezionata. La serie non è stata salvata.`);
+            return;
+          }
+          if (scheduleFeatureAvailable && !legacyEmployeeName && !schedules.some((row) => row.employeeId === requestedEmployeeId)) {
+            defaultSchedules.push({ date: occurrence.date, employeeId: requestedEmployeeId, slots: [...DEFAULT_WORK_SLOTS] });
+          }
+        }
+        if (occurrence.status === 'confirmed' && isAppointmentSlotAtCapacity(latestAppointments, {
+          date: occurrence.date,
+          time: occurrence.time,
+        })) {
+          this.formError.set(`La fascia del ${this.displayDate(occurrence.date)} ha già raggiunto il limite di 3 appuntamenti confermati. La serie non è stata salvata.`);
+          return;
+        }
+        const overlaps = occurrence.status === 'confirmed' ? findAppointmentOverlaps(latestAppointments, {
+          date: occurrence.date,
+          time: occurrence.time,
+          durationMinutes,
+          employeeId: requestedEmployeeId,
+          employeeName: requestedEmployeeName,
+        }) : [];
+        overlapChecks.push({ appointment: occurrence, overlaps });
+      }
+      const needsOverlapConfirmation = overlapChecks.some(({ appointment, overlaps }) => overlaps.length > 0 &&
+        !overlapAcknowledgementsMatch(overlaps, overlapAcknowledgement.filter((item) => item.date === appointment.date)));
+      if (needsOverlapConfirmation) {
+        this.requestRecurringOverlapConfirmation(overlapChecks, clientName);
+        return;
+      }
+
+      if (defaultSchedules.length) {
+        saveStage = 'schedule';
+        await this.repo.ensureDefaultWorkSchedules(defaultSchedules);
+      }
+      const existingClientId = this.draft.clientId || matchedClient?.id || '';
+      const isNewClient = !existingClientId && !matchedClient;
+      const clientId = existingClientId || (this.draft.addToContacts && isNewClient ? crypto.randomUUID() : '');
+      const client: Client = {
+        id: clientId,
+        firstName,
+        lastName,
+        name: clientName,
+        phone: phone.e164,
+        whatsappConsent: this.draft.reminderConsent,
+        notes: matchedClient?.notes || '',
+        createdAt: matchedClient?.createdAt || now,
+      };
+      if (!matchedClient && !this.draft.clientId && this.draft.addToContacts) {
+        saveStage = 'client';
+        matchedClient = await this.repo.findClientByPhone(phone.e164) ?? undefined;
+        if (!matchedClient) {
+          clientSaveAttempted = true;
+          await this.repo.saveClient(client);
+          clientSaved = true;
+          this.upsertClientState(client);
+        }
+        this.draft.clientId = matchedClient?.id ?? client.id;
+      }
+      const resolvedClientId = matchedClient?.id ?? this.draft.clientId ?? client.id;
+      const batch: AppointmentBatchItem[] = occurrences.map((appointment, index) => {
+        const overlaps = overlapChecks[index]?.overlaps ?? [];
+        const acknowledgementForDate = overlaps.length
+          ? overlapAcknowledgement.filter((item) => item.date === appointment.date)
+          : [];
+        return {
+          appointment: { ...appointment, clientId: resolvedClientId },
+          options: { overlapAcknowledgement: acknowledgementForDate },
+        };
+      });
+      saveStage = 'appointment';
+      await this.repo.saveAppointments(batch);
+      const savedAppointments = batch.map((item) => item.appointment);
+      const savedIds = new Set(savedAppointments.map((item) => item.id));
+      this.appointments.set([...this.appointments().filter((item) => !savedIds.has(item.id)), ...savedAppointments]
+        .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)));
+      this.selectedDate.set(savedAppointments[0].date);
+      this.showNotice(`${savedAppointments.length} appuntamenti ricorrenti salvati.`);
+      this.formOpen.set(false);
+      this.editingAppointment.set(null);
+      this.resetRecurrence();
+      this.formError.set('');
+      void this.fetchHours(this.selectedDate());
+    } catch (error) {
+      if (saveStage === 'appointment' && isOverlapConfirmationRequired(error)) {
+        try {
+          const refreshed = await this.repo.listAppointments();
+          this.appointments.set(refreshed);
+          const refreshedChecks = occurrences.map((appointment) => ({
+            appointment,
+            overlaps: findAppointmentOverlaps(refreshed, {
+              date: appointment.date,
+              time: appointment.time,
+              durationMinutes,
+              employeeId: requestedEmployeeId,
+              employeeName: requestedEmployeeName,
+            }),
+          }));
+          const fullDate = refreshedChecks.find(({ appointment }) =>
+            isAppointmentSlotAtCapacity(refreshed, { date: appointment.date, time: appointment.time }));
+          if (fullDate) {
+            this.formError.set(`La fascia del ${this.displayDate(fullDate.appointment.date)} ha già raggiunto il limite di 3 appuntamenti confermati. La serie non è stata salvata.`);
+            return;
+          }
+          const changed = refreshedChecks.some(({ appointment, overlaps }) =>
+            overlaps.length > 0 && !overlapAcknowledgementsMatch(overlaps, overlapAcknowledgement.filter((item) => item.date === appointment.date)));
+          if (changed) {
+            this.requestRecurringOverlapConfirmation(refreshedChecks, clientName);
+            if (clientSaved) this.formError.set('La cliente è già in rubrica e non verrà duplicata. Rivedi le sovrapposizioni aggiornate e conferma o modifica la serie.');
+            return;
+          }
+          this.formError.set(`${clientSaved ? 'La cliente è già in rubrica e non verrà duplicata. ' : ''}L’agenda è cambiata durante il salvataggio. Controlla i dati e salva di nuovo.`);
+        } catch {
+          this.formError.set(databaseConstraintMessage(error, 'appointment'));
+        }
+      } else if (clientSaveAttempted && !clientSaved) {
+        if (isUniqueConstraintViolation(error, 'clients_owner_id_phone_key')) {
+          try { this.clients.set(await this.repo.listClients()); } catch { /* Keep the current list when refresh is unavailable. */ }
+        }
+        this.formError.set(databaseConstraintMessage(error, 'client'));
+      } else if (clientSaved) {
+        this.formError.set(`La cliente è già in rubrica e non verrà duplicata. ${databaseConstraintMessage(error, saveStage)}`);
+      } else {
+        this.formError.set(databaseConstraintMessage(error, saveStage));
+      }
+    } finally {
+      this.appointmentSaving.set(false);
+    }
+  }
+  private requestRecurringOverlapConfirmation(checks: RecurringOverlap[], client: string): void {
+    const collisions = checks.filter((item) => item.overlaps.length > 0);
+    const details = collisions.map(({ appointment, overlaps }) =>
+      `${this.displayDate(appointment.date)} ${formatAppointmentTimeRange(appointment)}: ${overlaps.map((item) => `${item.clientName} (${formatAppointmentTimeRange(item)})`).join(', ')}`,
+    ).join('; ');
+    const acknowledgements = toOverlapAcknowledgements(collisions.flatMap((item) => item.overlaps));
+    this.pendingConfirmation.set({
+      title: this.copy.agenda.overlapTitle,
+      message: `La serie per ${client} presenta sovrapposizioni: ${details}. Vuoi comunque confermare l’intera serie?`,
+      confirmLabel: 'Conferma l’intera serie',
+      dismissLabel: this.copy.agenda.overlapCancel,
+      action: async () => this.saveAppointment(acknowledgements),
+    });
   }
   private requestOverlapConfirmation(
     overlaps: Appointment[],

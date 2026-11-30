@@ -19,7 +19,7 @@ export const it = {
     newAppointment: 'Nuovo appuntamento', save: 'Salva', cancel: 'Annulla', close: 'Chiudi',
     edit: 'Modifica', delete: 'Elimina', search: 'Cerca', noData: 'Nessun risultato',
     loading: 'Caricamento…', demoTag: 'AREA RISERVATA', localOnly: 'Dati sincronizzati in modo protetto',
-    localStorageError: 'Il browser non consente di salvare i dati. Controlla le impostazioni di archiviazione.',
+    legacyStorageWarning: 'LocalStorage non è disponibile o contiene impostazioni legacy non valide. Appuntamenti e clienti restano su Supabase; tema e sessione di accesso possono dipendere dal browser.',
     confirmDelete: 'Vuoi eliminare questo elemento? L’azione non si può annullare.',
     consentYes: 'Sì, acconsento ai messaggi WhatsApp', consentNo: 'No, non acconsento ai messaggi WhatsApp',
   },

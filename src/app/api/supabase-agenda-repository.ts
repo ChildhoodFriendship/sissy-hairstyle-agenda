@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import type { AppointmentRepository, AppointmentWriteOptions, ClientRepository, EmployeeRepository, SettingsRepository } from './repositories';
-import { LocalStorageRepository } from './local-storage-repository';
+import type { AppointmentBatchItem, AppointmentRepository, AppointmentWriteOptions, ClientRepository, EmployeeRepository, SettingsRepository } from './repositories';
+import { LegacySalonSettingsStorage } from './legacy-settings-storage';
 import { SUPABASE_CLIENT } from './supabase-client';
 import type { Appointment, Client, Employee, SalonSettings } from '../library/models';
 import type { DailyWorkSchedule } from '../library/work-schedule';
@@ -43,12 +43,13 @@ interface EmployeeRow {
 const SETTINGS_COLUMNS = 'salon_name,default_country_code,business_hours,message_templates,demo_data_enabled';
 
 @Injectable({ providedIn: 'root' })
-export class SupabaseAgendaRepository extends LocalStorageRepository implements AppointmentRepository, ClientRepository, EmployeeRepository, SettingsRepository {
+export class SupabaseAgendaRepository implements AppointmentRepository, ClientRepository, EmployeeRepository, SettingsRepository {
   private readonly supabase = inject(SUPABASE_CLIENT);
+  private readonly legacySettings = inject(LegacySalonSettingsStorage);
   private settingsUnavailable = false;
   private appointmentFeatureSchemaReady = false;
 
-  override async listAppointments(): Promise<Appointment[]> {
+  async listAppointments(): Promise<Appointment[]> {
     const client = this.requireClient();
     const rows = await fetchAllRows<AppointmentRow>((from, to) => client.from('appointments')
       .select('*', { count: 'exact' }).order('appointment_date').order('appointment_time').order('id').range(from, to));
@@ -84,41 +85,40 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     throw error;
   }
 
-  override async saveAppointment(item: Appointment, options: AppointmentWriteOptions = {}): Promise<void> {
+  async saveAppointment(item: Appointment, options: AppointmentWriteOptions = {}): Promise<void> {
     const client = this.requireClient();
     await this.ensureAppointmentFeatureSchema();
-    const { error } = await client.from('appointments').upsert({
-      id: item.id,
-      client_id: item.clientId || null,
-      client_name: item.clientName,
-      phone: item.phone,
-      appointment_date: item.date,
-      appointment_time: item.time,
-      duration_minutes: item.durationMinutes ?? 30,
-      overlap_acknowledgement: options.overlapAcknowledgement ?? [],
-      service: item.service,
-      notes: item.notes,
-      status: item.status,
-      reminder_consent: item.reminderConsent,
-      created_at: item.createdAt,
-      employee_id: item.employeeId ?? null,
-      employee_name: item.employeeName || 'Admin',
-    });
-    if (error) {
-      if (isMissingAppointmentFeatureColumns(error)) {
-        this.appointmentFeatureSchemaReady = false;
-        throw { code: 'APPOINTMENT_FEATURE_MIGRATION_REQUIRED', message: 'Appointment duration/overlap migration is missing.' };
-      }
-      throw error;
-    }
+    const { error } = await client.from('appointments').upsert(appointmentRowForWrite(item, options));
+    this.handleAppointmentWriteError(error);
   }
 
-  override async deleteAppointment(id: string): Promise<void> {
+  async saveAppointments(items: readonly AppointmentBatchItem[]): Promise<void> {
+    if (!items.length) return;
+    const ids = items.map(({ appointment }) => appointment.id);
+    if (new Set(ids).size !== ids.length) throw new Error('Appointment batch contains duplicate IDs.');
+    const client = this.requireClient();
+    await this.ensureAppointmentFeatureSchema();
+    const { error } = await client.from('appointments').insert(
+      items.map(({ appointment, options }) => appointmentRowForWrite(appointment, options ?? {})),
+    );
+    this.handleAppointmentWriteError(error);
+  }
+
+  private handleAppointmentWriteError(error: unknown): void {
+    if (!error) return;
+    if (isMissingAppointmentFeatureColumns(error)) {
+      this.appointmentFeatureSchemaReady = false;
+      throw { code: 'APPOINTMENT_FEATURE_MIGRATION_REQUIRED', message: 'Appointment duration/overlap migration is missing.' };
+    }
+    throw error;
+  }
+
+  async deleteAppointment(id: string): Promise<void> {
     const { error } = await this.requireClient().from('appointments').delete().eq('id', id);
     if (error) throw error;
   }
 
-  override async listClients(): Promise<Client[]> {
+  async listClients(): Promise<Client[]> {
     const client = this.requireClient();
     const rows = await fetchAllRows<ClientRow>((from, to) => client.from('clients')
       .select('*', { count: 'exact' }).order('last_name').order('first_name').order('id').range(from, to));
@@ -134,7 +134,7 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     }));
   }
 
-  override async findClientByPhone(phone: string): Promise<Client | null> {
+  async findClientByPhone(phone: string): Promise<Client | null> {
     const { data, error } = await this.requireClient().from('clients').select('*').eq('phone', phone).maybeSingle();
     if (error) throw error;
     if (!data) return null;
@@ -151,7 +151,7 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     };
   }
 
-  override async saveClient(item: Client): Promise<void> {
+  async saveClient(item: Client): Promise<void> {
     const parts = item.name.trim().split(/\s+/);
     const firstName = item.firstName?.trim() || parts.shift() || '';
     const lastName = item.lastName?.trim() || parts.join(' ') || firstName;
@@ -167,7 +167,7 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     if (error) throw error;
   }
 
-  override async deleteClient(id: string): Promise<void> {
+  async deleteClient(id: string): Promise<void> {
     const { error } = await this.requireClient().from('clients').delete().eq('id', id);
     if (error) throw error;
   }
@@ -218,30 +218,43 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     if (error) throw error;
   }
 
-  override async listServices(): Promise<string[]> {
+  async ensureDefaultWorkSchedules(schedules: readonly DailyWorkSchedule[]): Promise<void> {
+    if (!schedules.length) return;
+    const { error } = await this.requireClient().from('daily_work_schedules').upsert(
+      schedules.map((schedule) => ({
+        work_date: schedule.date,
+        employee_id: schedule.employeeId,
+        slots: schedule.slots,
+      })),
+      { onConflict: 'owner_id,work_date,employee_id', ignoreDuplicates: true },
+    );
+    if (error) throw error;
+  }
+
+  async listServices(): Promise<string[]> {
     const client = this.requireClient();
     const rows = await fetchAllRows<{ name: string }>((from, to) => client.from('salon_services')
       .select('name', { count: 'exact' }).order('position').order('name').order('id').range(from, to));
     return rows.map((row) => row.name);
   }
 
-  override async loadSettings(): Promise<SalonSettings> {
+  async loadSettings(): Promise<SalonSettings> {
     let fallback: SalonSettings | undefined;
     try {
       const remoteSettings = await this.readSettings();
       if (remoteSettings) {
         this.settingsUnavailable = false;
-        this.removeStoredSettings();
+        this.legacySettings.removeStoredSettings();
         return remoteSettings;
       }
 
-      fallback = await super.loadSettings();
-      if (!this.hasStoredSettings()) {
+      fallback = await this.legacySettings.loadLegacySettings();
+      if (!this.legacySettings.hasStoredSettings()) {
         this.settingsUnavailable = false;
         return { ...fallback, services: [] };
       }
 
-      if (this.hasInvalidStoredSettings()) {
+      if (this.legacySettings.hasInvalidStoredSettings()) {
         // Preserve malformed legacy data instead of overwriting it with defaults during migration.
         this.settingsUnavailable = false;
         return { ...fallback, services: [] };
@@ -251,12 +264,12 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
       await this.upsertSettings(fallback, true);
       const migratedSettings = await this.readSettings();
       if (!migratedSettings) throw new Error('Salon settings migration did not produce a row.');
-      this.removeStoredSettings();
+      this.legacySettings.removeStoredSettings();
       this.settingsUnavailable = false;
       return migratedSettings;
     } catch {
       this.settingsUnavailable = true;
-      fallback ??= await super.loadSettings();
+      fallback ??= await this.legacySettings.loadLegacySettings();
       return { ...fallback, services: [] };
     }
   }
@@ -265,18 +278,22 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     return this.settingsUnavailable;
   }
 
-  override async saveSettings(settings: SalonSettings): Promise<void> {
+  hasStorageWarning(): boolean {
+    return this.legacySettings.hasStorageWarning();
+  }
+
+  async saveSettings(settings: SalonSettings): Promise<void> {
     try {
       await this.upsertSettings(settings);
       this.settingsUnavailable = false;
-      this.removeStoredSettings();
+      this.legacySettings.removeStoredSettings();
     } catch (error) {
       this.settingsUnavailable = true;
       throw error;
     }
   }
 
-  override async saveServices(services: string[]): Promise<void> {
+  async saveServices(services: string[]): Promise<void> {
     const client = this.requireClient();
     const uniqueNames = new Map<string, string>();
     for (const service of services) {
@@ -304,15 +321,15 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
     }
   }
 
-  override async importBackup(_text: string): Promise<boolean> {
+  async importBackup(_text: string): Promise<boolean> {
     return false;
   }
 
-  override async seedDemoData(): Promise<boolean> {
+  async seedDemoData(): Promise<boolean> {
     return false;
   }
 
-  override async removeDemoData(): Promise<void> {}
+  async removeDemoData(): Promise<void> {}
 
   private requireClient() {
     if (!this.supabase) throw new Error('Configurazione Supabase mancante.');
@@ -371,6 +388,26 @@ export class SupabaseAgendaRepository extends LocalStorageRepository implements 
       throw new Error('Legacy salon services migration did not persist all service names.');
     }
   }
+}
+
+function appointmentRowForWrite(item: Appointment, options: AppointmentWriteOptions) {
+  return {
+    id: item.id,
+    client_id: item.clientId || null,
+    client_name: item.clientName,
+    phone: item.phone,
+    appointment_date: item.date,
+    appointment_time: item.time,
+    duration_minutes: item.durationMinutes ?? 30,
+    overlap_acknowledgement: options.overlapAcknowledgement ?? [],
+    service: item.service,
+    notes: item.notes,
+    status: item.status,
+    reminder_consent: item.reminderConsent,
+    created_at: item.createdAt,
+    employee_id: item.employeeId ?? null,
+    employee_name: item.employeeName || 'Admin',
+  };
 }
 
 function salonSettingsFromRow(value: unknown): SalonSettings {

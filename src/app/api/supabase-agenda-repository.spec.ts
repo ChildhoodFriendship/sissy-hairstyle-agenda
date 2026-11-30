@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { LocalStorageRepository } from './local-storage-repository';
 import { SupabaseAgendaRepository } from './supabase-agenda-repository';
 import { SUPABASE_CLIENT } from './supabase-client';
 
@@ -299,7 +298,7 @@ describe('SupabaseAgendaRepository salon settings', () => {
     expect(localStorage.getItem(settingsKey)).toBeNull();
   });
 
-  it('migrates valid legacy settings when unrelated local data raised a storage warning', async () => {
+  it('ignores old appointment storage while migrating valid legacy settings', async () => {
     localStorage.setItem('sissy-agenda-appointments-v1', '{');
     localStorage.setItem(settingsKey, JSON.stringify({ ...localSettings, services: [] }));
     const query = {
@@ -312,11 +311,10 @@ describe('SupabaseAgendaRepository salon settings', () => {
     const from = vi.fn().mockReturnValue(query);
     TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
     const repository = TestBed.inject(SupabaseAgendaRepository);
-    await LocalStorageRepository.prototype.listAppointments.call(repository);
-
-    expect(repository.hasStorageWarning()).toBe(true);
     await repository.loadSettings();
 
+    expect(repository.hasStorageWarning()).toBe(false);
+    expect(localStorage.getItem('sissy-agenda-appointments-v1')).toBe('{');
     expect(query.upsert).toHaveBeenCalledWith(expect.objectContaining({
       salon_name: localSettings.salonName,
       demo_data_enabled: true,

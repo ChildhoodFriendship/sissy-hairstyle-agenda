@@ -25,8 +25,6 @@ source:
     - part: other
       path: supabase/migrations/20261107000000_create_agenda_core.sql
     - part: test
-      path: src/app/api/local-storage-repository.spec.ts
-    - part: test
       path: src/app/api/supabase-agenda-repository-constraints.spec.ts
 
 ---

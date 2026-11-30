@@ -120,7 +120,14 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
 .dialog .close { position: absolute; top: 13px; right: 13px; display: grid; width: 44px; height: 44px; box-sizing: border-box; align-items: center; justify-items: center; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--muted); line-height: 0; }
 .dialog .close:hover { background: var(--surface-muted); color: var(--ink); }
 .dialog form { display: grid; gap: 13px; }
+.recurrence-option { display: grid; gap: 6px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-muted); }
+.recurrence-option .check { margin: 0; }
+.recurrence-summary { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.recurrence-dialog { width: min(500px, 100%); }
+.recurrence-dialog .two-fields > label { display: grid; gap: 6px; color: var(--ink); font-size: 11px; font-weight: 550; }
+.recurrence-scrim { z-index: 11; }
 .two-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 420px) { .recurrence-dialog .two-fields { grid-template-columns: 1fr; } }
 .picker-field { display: flex; min-width: 0; }
 .picker-field input { flex: 1; min-width: 0; border-radius: 8px 0 0 8px; pointer-events: none; }
 .picker-field button { width: 43px; flex: 0 0 43px; border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; background: var(--surface-muted); color: var(--ink); font-size: 17px; }

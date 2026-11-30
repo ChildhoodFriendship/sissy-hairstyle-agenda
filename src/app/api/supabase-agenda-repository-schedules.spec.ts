@@ -83,6 +83,51 @@ describe('SupabaseAgendaRepository daily work schedules', () => {
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ duration_minutes: 90, overlap_acknowledgement: acknowledgement }));
   });
 
+  it('saves a recurring series with one atomic appointment insert and row-specific overlap snapshots', async () => {
+    const limit = vi.fn().mockResolvedValue({ data: [], error: null });
+    const select = vi.fn().mockReturnValue({ limit });
+    const insert = vi.fn().mockResolvedValue({ error: null });
+    const { repository, from } = setup({ select, insert });
+    const first = {
+      id: 'first-occurrence', clientId: 'client-1', clientName: 'Test Client', phone: '+393331234567',
+      date, time: '09:00', durationMinutes: 60, status: 'confirmed' as const, employeeId: null,
+      employeeName: 'Admin', service: 'Piega', notes: '', reminderConsent: false, createdAt: '2026-12-01T00:00:00Z',
+    };
+    const second = { ...first, id: 'second-occurrence', date: '2026-12-15' };
+    const acknowledgements = [[{
+      id: 'existing-1', date, time: '08:30', durationMinutes: 90,
+      employeeId: null, employeeName: 'Admin', clientName: 'Existing',
+    }], []];
+
+    await repository.saveAppointments([
+      { appointment: first, options: { overlapAcknowledgement: acknowledgements[0] } },
+      { appointment: second, options: { overlapAcknowledgement: acknowledgements[1] } },
+    ]);
+
+    expect(from).toHaveBeenCalledWith('appointments');
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'first-occurrence', appointment_date: date, overlap_acknowledgement: acknowledgements[0] }),
+      expect.objectContaining({ id: 'second-occurrence', appointment_date: '2026-12-15', overlap_acknowledgement: [] }),
+    ]);
+  });
+
+  it('propagates an atomic batch rejection without attempting per-row writes', async () => {
+    const error = { code: '23514', message: 'appointment_outside_work_schedule' };
+    const limit = vi.fn().mockResolvedValue({ data: [], error: null });
+    const select = vi.fn().mockReturnValue({ limit });
+    const insert = vi.fn().mockResolvedValue({ error });
+    const { repository } = setup({ select, insert });
+    const appointment = {
+      id: 'first-occurrence', clientId: '', clientName: 'Test Client', phone: '+393331234567',
+      date, time: '09:00', durationMinutes: 60, status: 'confirmed' as const, employeeId: null,
+      employeeName: 'Admin', service: '', notes: '', reminderConsent: false, createdAt: '2026-12-01T00:00:00Z',
+    };
+
+    await expect(repository.saveAppointments([{ appointment, options: { overlapAcknowledgement: [] } }])).rejects.toBe(error);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['duration_minutes', 'overlap_acknowledgement'])('fails closed with a clear migration code when %s is absent', async (column) => {
     const select = vi.fn().mockReturnValue({
       limit: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST204', message: `Could not find '${column}' column` } }),
@@ -109,6 +154,22 @@ describe('SupabaseAgendaRepository daily work schedules', () => {
       reminderConsent: false, createdAt: '2026-12-01T00:00:00Z',
     })).rejects.toBe(error);
     expect(from).toHaveBeenCalledWith('appointments');
+  });
+
+  it('creates default schedules with ignore-duplicates semantics for a complete series', async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const { repository } = setup({ upsert });
+    const schedules = [
+      { date, employeeId: null, slots: [17, 18, 19, 20] },
+      { date: '2026-12-15', employeeId, slots: [17, 18, 19, 20] },
+    ];
+
+    await repository.ensureDefaultWorkSchedules(schedules);
+
+    expect(upsert).toHaveBeenCalledWith([
+      { work_date: date, employee_id: null, slots: [17, 18, 19, 20] },
+      { work_date: '2026-12-15', employee_id: employeeId, slots: [17, 18, 19, 20] },
+    ], { onConflict: 'owner_id,work_date,employee_id', ignoreDuplicates: true });
   });
 
   it('propagates a rejected schedule write', async () => {

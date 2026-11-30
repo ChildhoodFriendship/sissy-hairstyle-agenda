@@ -85,13 +85,16 @@ L’agenda mostra gli appuntamenti della data selezionata, divisi per Sissy e pe
 2. Inserisci nome, cognome e telefono della cliente. Seleziona una cliente salvata per precompilare i dati oppure scegli **Nuova cliente** per svuotare i campi.
 3. Se la nuova cliente deve comparire nella rubrica, seleziona **Aggiungi anche alla Rubrica Clienti**.
 4. Scegli data, ora di inizio, ora di fine e persona assegnata. La durata predefinita è di 30 minuti; puoi selezionare intervalli più lunghi di mezz’ora in mezz’ora, entro il turno. Inserisci, se necessario, servizio, note e consenso WhatsApp.
-5. Scegli **Salva appuntamento**. Durante una modifica, scegli **Salva modifiche**.
+5. Se vuoi una serie, seleziona **Rendi ricorrente**. Nella finestra puoi correggere data iniziale, ora e servizio, scegliere di ripetere ogni 1, 2, 3 o 4 settimane e impostare la data di scadenza. La scadenza è inclusiva; gli appuntamenti mantengono lo stesso giorno della settimana e la stessa ora.
+6. Scegli **Salva appuntamento**. Durante una modifica, scegli **Salva modifiche**.
 
 Inserisci un numero italiano senza prefisso: l’app aggiunge `+39` e rifiuta prefissi internazionali diversi. Data e ora sono selezionate con i controlli disponibili nel modulo.
 
 Quando la gestione dei turni è disponibile, **Modifica turno** permette di impostare una o più fasce per la persona e la data selezionate. Per una pausa crea due fasce; per un giorno di riposo non inserirne. In **Orari liberi**, scegli una mezz’ora per aprire il modulo con data, ora e persona già selezionate. In assenza di turni personalizzati l’app usa la disponibilità predefinita; un turno salvato o un giorno di riposo la sostituisce.
 
 Per lo stesso giorno e ora possono esserci al massimo tre appuntamenti confermati. La stessa persona può seguire più clienti in intervalli sovrapposti: prima del salvataggio l’app mostra gli appuntamenti già presenti e l’intervallo della nuova prenotazione. Scegli **Conferma comunque** solo se vuoi accettare la sovrapposizione; senza conferma l’appuntamento non viene salvato. Se l’agenda cambia durante il salvataggio, l’app aggiorna l’elenco: se restano sovrapposizioni diverse, chiede una nuova conferma; se non ne restano, invita a controllare i dati e salvare di nuovo. Gli appuntamenti annullati o completati non occupano la fascia. Il database precedente non registrava l’ora di fine: dopo la migrazione gli appuntamenti esistenti avranno una durata iniziale di 30 minuti. Correggi la durata degli appuntamenti più lunghi prima di fare affidamento sugli avvisi di sovrapposizione. Se la persona assegnata è stata archiviata, l’app conserva la sua indicazione negli appuntamenti storici.
+
+Per una serie, i controlli si applicano a ogni data: se anche un solo appuntamento non rispetta disponibilità o capacità, oppure una sovrapposizione non viene confermata, la serie non viene salvata parzialmente. Se i turni personalizzati non sono disponibili, il controllo usa le fasce predefinite dalle 08:30 alle 20:00. Quando esistono sovrapposizioni, la finestra elenca i conflitti e la conferma riguarda l’intera serie. Le occorrenze sono appuntamenti distinti: non esiste una modifica o eliminazione dell’intera serie dopo il salvataggio.
 
 #### Consultare e modificare
 

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Dashboard } from './dashboard';
 import { SupabaseAgendaRepository } from '../../api/supabase-agenda-repository';
 import { SUPABASE_CLIENT } from '../../api/supabase-client';
-import type { AppointmentWriteOptions } from '../../api/repositories';
+import type { AppointmentBatchItem, AppointmentWriteOptions } from '../../api/repositories';
 import type { Appointment, Client, Employee } from '../../library/models';
 
 describe('Dashboard', () => {
@@ -10,6 +10,8 @@ describe('Dashboard', () => {
   let saveClientCalls = 0;
   let savedAppointment: Appointment | undefined;
   let savedAppointmentOptions: AppointmentWriteOptions | undefined;
+  let savedAppointmentBatch: AppointmentBatchItem[] | undefined;
+  let appointmentBatchCalls = 0;
   let appointmentRows: Appointment[] = [];
   let appointmentWriteAttempts: { appointment: Appointment; options?: AppointmentWriteOptions }[] = [];
   let failClientList = false;
@@ -20,6 +22,7 @@ describe('Dashboard', () => {
   let clientSaveGate: Promise<void> | null = null;
   let employeeSaveCalls = 0;
   let workScheduleSaveCalls = 0;
+  let workScheduleBatchCalls = 0;
   let matchingClientByPhone: Client | null = null;
   let nextClientDeleteError: unknown = null;
   let failSettingsLoad = false;
@@ -43,6 +46,8 @@ describe('Dashboard', () => {
     saveClientCalls = 0;
     savedAppointment = undefined;
     savedAppointmentOptions = undefined;
+    savedAppointmentBatch = undefined;
+    appointmentBatchCalls = 0;
     appointmentRows = [];
     appointmentWriteAttempts = [];
     failClientList = false;
@@ -53,6 +58,7 @@ describe('Dashboard', () => {
     clientSaveGate = null;
     employeeSaveCalls = 0;
     workScheduleSaveCalls = 0;
+    workScheduleBatchCalls = 0;
     matchingClientByPhone = null;
     nextClientDeleteError = null;
     failSettingsLoad = false;
@@ -108,8 +114,25 @@ describe('Dashboard', () => {
             savedAppointment = appointment;
             savedAppointmentOptions = options;
           },
+          saveAppointments: async (items: AppointmentBatchItem[]) => {
+            appointmentBatchCalls += 1;
+            if (nextAppointmentSaveError) {
+              const error = nextAppointmentSaveError;
+              nextAppointmentSaveError = null;
+              throw error;
+            }
+            if (failNextAppointmentSave) {
+              failNextAppointmentSave = false;
+              throw { code: '23505' };
+            }
+            savedAppointmentBatch = items;
+            appointmentRows = [...appointmentRows, ...items.map((item) => item.appointment)];
+          },
           saveEmployee: async () => { employeeSaveCalls += 1; }, deleteEmployee: async () => undefined,
           saveWorkSchedule: async () => { workScheduleSaveCalls += 1; },
+          ensureDefaultWorkSchedules: async (schedules: { date: string; employeeId: string | null; slots: number[] }[]) => {
+            workScheduleBatchCalls += schedules.length;
+          },
           loadSettings: async () => {
             if (failSettingsLoad) throw new Error('Settings table unavailable');
             return { salonName: 'Salone', defaultCountryCode: '+39', services: [], businessHours: { open: '', close: '', closedDays: [] }, messageTemplates: { confirmation: '', reminder: '' }, demoDataEnabled: false };
@@ -818,6 +841,177 @@ describe('Dashboard', () => {
     (fixture.componentInstance as unknown as { addClient(): void }).addClient();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"] h2')?.textContent).toContain('Aggiungi cliente');
+  });
+
+  it('opens recurrence setup prefilled with the date, time and service from the appointment form', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: { date: string; time: string; endTime: string; service: string };
+      settingsDraft: { services: string[] };
+    };
+    instance.openForm();
+    instance.settingsDraft.services = ['Piega'];
+    Object.assign(instance.draft, { date: '2026-12-07', time: '10:30', endTime: '11:30', service: 'Piega' });
+    fixture.detectChanges();
+
+    const toggle = fixture.nativeElement.querySelector('[name="recurrenceEnabled"]') as HTMLInputElement | null;
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+    fixture.detectChanges();
+
+    const setup = fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="recurrence-title"]') as HTMLElement | null;
+    expect(setup).toBeTruthy();
+    expect((setup!.querySelector('[name="recurrenceStartDate"]') as HTMLInputElement).value).toBe('2026-12-07');
+    expect((setup!.querySelector('[name="recurrenceTime"]') as HTMLInputElement).value).toBe('10:30');
+    expect((setup!.querySelector('[name="recurrenceService"]') as HTMLSelectElement).value).toBe('Piega');
+  });
+
+  it('saves every requested occurrence in one batch at the selected weekly interval', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: { clientId: string; firstName: string; lastName: string; phone: string; date: string; time: string; endTime: string; service: string; notes: string; reminderConsent: boolean; addToContacts: boolean; employeeId: string | null };
+      recurrenceEnabled: { set(value: boolean): void };
+      recurrenceConfigured: { set(value: boolean): void };
+      recurrenceDraft: { startDate: string; time: string; service: string; intervalWeeks: number; endDate: string };
+      saveAppointment(): Promise<void>;
+    };
+    instance.openForm();
+    Object.assign(instance.draft, {
+      clientId: '', firstName: 'Nuova', lastName: 'Cliente', phone: '3331234567', date: '2026-12-01',
+      time: '10:30', endTime: '11:30', service: 'Taglio', notes: '', reminderConsent: false,
+      addToContacts: false, employeeId: null,
+    });
+    instance.recurrenceEnabled.set(true);
+    instance.recurrenceConfigured.set(true);
+    Object.assign(instance.recurrenceDraft, {
+      startDate: '2026-12-01', time: '10:30', service: 'Piega', intervalWeeks: 2, endDate: '2027-01-01',
+    });
+
+    await instance.saveAppointment();
+
+    expect(savedAppointmentBatch?.map((item) => [item.appointment.date, item.appointment.time, item.appointment.service])).toEqual([
+      ['2026-12-01', '10:30', 'Piega'], ['2026-12-15', '10:30', 'Piega'], ['2026-12-29', '10:30', 'Piega'],
+    ]);
+    expect(appointmentBatchCalls).toBe(1);
+    expect(appointmentWriteAttempts).toHaveLength(0);
+  });
+
+  it('rejects the entire recurring series when any occurrence is at capacity', async () => {
+    appointmentRows = Array.from({ length: 3 }, (_value, index) => ({
+      id: `capacity-${index}`, clientId: '', clientName: `Existing ${index}`, phone: '',
+      date: '2026-12-15', time: '10:30', durationMinutes: 30, service: '', notes: '', status: 'confirmed' as const,
+      reminderConsent: false, createdAt: '2026-12-01T00:00:00Z', employeeId: null, employeeName: 'Admin',
+    }));
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: { clientId: string; firstName: string; lastName: string; phone: string; date: string; time: string; endTime: string; service: string; notes: string; reminderConsent: boolean; addToContacts: boolean; employeeId: string | null };
+      recurrenceEnabled: { set(value: boolean): void };
+      recurrenceConfigured: { set(value: boolean): void };
+      recurrenceDraft: { startDate: string; time: string; service: string; intervalWeeks: number; endDate: string };
+      formError(): string;
+      saveAppointment(): Promise<void>;
+    };
+    instance.openForm();
+    Object.assign(instance.draft, {
+      clientId: '', firstName: 'Nuova', lastName: 'Cliente', phone: '3331234567', date: '2026-12-01',
+      time: '10:30', endTime: '11:00', service: '', notes: '', reminderConsent: false,
+      addToContacts: false, employeeId: null,
+    });
+    instance.recurrenceEnabled.set(true);
+    instance.recurrenceConfigured.set(true);
+    Object.assign(instance.recurrenceDraft, {
+      startDate: '2026-12-01', time: '10:30', service: '', intervalWeeks: 2, endDate: '2026-12-15',
+    });
+
+    await instance.saveAppointment();
+
+    expect(savedAppointmentBatch).toBeUndefined();
+    expect(appointmentBatchCalls).toBe(0);
+    expect(instance.formError()).toContain('3 appuntamenti');
+  });
+
+  it('uses the default work schedule to reject recurring slots when schedules are unavailable', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: { clientId: string; firstName: string; lastName: string; phone: string; date: string; time: string; endTime: string; service: string; notes: string; reminderConsent: boolean; addToContacts: boolean; employeeId: string | null };
+      recurrenceEnabled: { set(value: boolean): void };
+      recurrenceConfigured: { set(value: boolean): void };
+      recurrenceDraft: { startDate: string; time: string; service: string; intervalWeeks: number; endDate: string };
+      formError(): string;
+      saveAppointment(): Promise<void>;
+    };
+    instance.openForm();
+    Object.assign(instance.draft, {
+      clientId: '', firstName: 'Nuova', lastName: 'Cliente', phone: '3331234567', date: '2026-12-01',
+      time: '07:30', endTime: '08:00', service: '', notes: '', reminderConsent: false,
+      addToContacts: false, employeeId: null,
+    });
+    instance.recurrenceEnabled.set(true);
+    instance.recurrenceConfigured.set(true);
+    Object.assign(instance.recurrenceDraft, {
+      startDate: '2026-12-01', time: '07:30', service: '', intervalWeeks: 1, endDate: '2026-12-01',
+    });
+
+    await instance.saveAppointment();
+
+    expect(savedAppointmentBatch).toBeUndefined();
+    expect(appointmentBatchCalls).toBe(0);
+    expect(instance.formError()).toContain('non rientra nei turni');
+  });
+
+  it('asks for one explicit confirmation covering overlaps across the series before batch saving', async () => {
+    appointmentRows = ['2026-12-01', '2026-12-15'].map((date, index) => ({
+      id: `overlap-${index}`, clientId: '', clientName: `Existing ${index}`, phone: '', date,
+      time: '10:00', durationMinutes: 60, service: '', notes: '', status: 'confirmed' as const,
+      reminderConsent: false, createdAt: '2026-12-01T00:00:00Z', employeeId: null, employeeName: 'Admin',
+    }));
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      openForm(): void;
+      draft: { clientId: string; firstName: string; lastName: string; phone: string; date: string; time: string; endTime: string; service: string; notes: string; reminderConsent: boolean; addToContacts: boolean; employeeId: string | null };
+      recurrenceEnabled: { set(value: boolean): void };
+      recurrenceConfigured: { set(value: boolean): void };
+      recurrenceDraft: { startDate: string; time: string; service: string; intervalWeeks: number; endDate: string };
+      pendingConfirmation(): { message: string } | null;
+      saveAppointment(): Promise<void>;
+      acceptConfirmation(): Promise<void>;
+    };
+    instance.openForm();
+    Object.assign(instance.draft, {
+      clientId: '', firstName: 'Nuova', lastName: 'Cliente', phone: '3331234567', date: '2026-12-01',
+      time: '10:30', endTime: '11:30', service: '', notes: '', reminderConsent: false,
+      addToContacts: false, employeeId: null,
+    });
+    instance.recurrenceEnabled.set(true);
+    instance.recurrenceConfigured.set(true);
+    Object.assign(instance.recurrenceDraft, {
+      startDate: '2026-12-01', time: '10:30', service: '', intervalWeeks: 2, endDate: '2026-12-15',
+    });
+
+    await instance.saveAppointment();
+
+    expect(savedAppointmentBatch).toBeUndefined();
+    expect(instance.pendingConfirmation()?.message).toContain('Existing 0');
+    expect(instance.pendingConfirmation()?.message).toContain('Existing 1');
+    await instance.acceptConfirmation();
+    expect(appointmentBatchCalls).toBe(1);
+    expect(savedAppointmentBatch?.map((item) => item.options?.overlapAcknowledgement?.map((ack) => ack.id))).toEqual([
+      ['overlap-0'], ['overlap-1'],
+    ]);
   });
 
   it('opens a guided reminder editor with live preview and insertable fields', async () => {
