@@ -85,6 +85,10 @@ export function databaseConstraintMessage(error: unknown, operation: DatabaseWri
   const constraint = record.constraint;
   const serverMessage = `${record.message} ${record.details}`.toLowerCase();
 
+  if (operation === 'client' && code === 'CLIENT_RECURRENCE_MIGRATION_REQUIRED') {
+    return 'Per salvare la ricorrenza della cliente, applica prima la migrazione `supabase/migrations/20261129170000_client_booking_recurrence.sql` nel progetto Supabase e ricarica la pagina.';
+  }
+
   if (operation === 'appointment' && code === 'APPOINTMENT_FEATURE_MIGRATION_REQUIRED') {
     return 'La migrazione per le durate e le sovrapposizioni non è applicata. Esegui il file `supabase/migrations/20261125000000_appointment_duration_and_overlap.sql` nel progetto Supabase e ricarica la pagina.';
   }

@@ -15,15 +15,19 @@ export interface AppointmentWriteOptions {
   overlapAcknowledgement?: AppointmentOverlapAcknowledgement[];
 }
 
-export interface AppointmentBatchItem {
+export interface AppointmentBatchWriteEntry {
   appointment: Appointment;
   options?: AppointmentWriteOptions;
 }
 
+/** Backward-compatible name for the dashboard recurrence batch. */
+export type AppointmentBatchItem = AppointmentBatchWriteEntry;
+
 export interface AppointmentRepository {
   listAppointments(): Promise<Appointment[]>;
   saveAppointment(appointment: Appointment, options?: AppointmentWriteOptions): Promise<void>;
-  saveAppointments(items: readonly AppointmentBatchItem[]): Promise<void>;
+  /** Persist every new appointment in the batch or persist none of them. */
+  saveAppointments(entries: AppointmentBatchWriteEntry[]): Promise<void>;
   deleteAppointment(id: string): Promise<void>;
 }
 

@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import type { AppointmentBatchItem, AppointmentRepository, AppointmentWriteOptions, ClientRepository, EmployeeRepository, SettingsRepository } from './repositories';
+import type { AppointmentBatchWriteEntry, AppointmentRepository, AppointmentWriteOptions, ClientRepository, EmployeeRepository, SettingsRepository } from './repositories';
 import { LegacySalonSettingsStorage } from './legacy-settings-storage';
 import { SUPABASE_CLIENT } from './supabase-client';
-import type { Appointment, Client, Employee, SalonSettings } from '../library/models';
+import type { Appointment, Client, ClientRecurrence, ClientRecurrenceFrequency, Employee, SalonSettings } from '../library/models';
 import type { DailyWorkSchedule } from '../library/work-schedule';
 
 interface ClientRow {
@@ -13,6 +13,8 @@ interface ClientRow {
   whatsapp_consent: boolean;
   notes: string;
   created_at: string;
+  recurrence_frequency?: ClientRecurrenceFrequency | null;
+  recurrence_day?: number | null;
 }
 
 interface AppointmentRow {
@@ -88,29 +90,32 @@ export class SupabaseAgendaRepository implements AppointmentRepository, ClientRe
   async saveAppointment(item: Appointment, options: AppointmentWriteOptions = {}): Promise<void> {
     const client = this.requireClient();
     await this.ensureAppointmentFeatureSchema();
-    const { error } = await client.from('appointments').upsert(appointmentRowForWrite(item, options));
-    this.handleAppointmentWriteError(error);
+    const { error } = await client.from('appointments').upsert(appointmentWritePayload(item, options));
+    if (error) {
+      if (isMissingAppointmentFeatureColumns(error)) {
+        this.appointmentFeatureSchemaReady = false;
+        throw { code: 'APPOINTMENT_FEATURE_MIGRATION_REQUIRED', message: 'Appointment duration/overlap migration is missing.' };
+      }
+      throw error;
+    }
   }
 
-  async saveAppointments(items: readonly AppointmentBatchItem[]): Promise<void> {
-    if (!items.length) return;
-    const ids = items.map(({ appointment }) => appointment.id);
+  async saveAppointments(entries: AppointmentBatchWriteEntry[]): Promise<void> {
+    if (!entries.length) return;
+    const ids = entries.map(({ appointment }) => appointment.id);
     if (new Set(ids).size !== ids.length) throw new Error('Appointment batch contains duplicate IDs.');
     const client = this.requireClient();
     await this.ensureAppointmentFeatureSchema();
-    const { error } = await client.from('appointments').insert(
-      items.map(({ appointment, options }) => appointmentRowForWrite(appointment, options ?? {})),
-    );
-    this.handleAppointmentWriteError(error);
-  }
-
-  private handleAppointmentWriteError(error: unknown): void {
-    if (!error) return;
-    if (isMissingAppointmentFeatureColumns(error)) {
-      this.appointmentFeatureSchemaReady = false;
-      throw { code: 'APPOINTMENT_FEATURE_MIGRATION_REQUIRED', message: 'Appointment duration/overlap migration is missing.' };
+    const { error } = await client.from('appointments').insert(entries.map(({ appointment, options }) =>
+      appointmentWritePayload(appointment, options),
+    ));
+    if (error) {
+      if (isMissingAppointmentFeatureColumns(error)) {
+        this.appointmentFeatureSchemaReady = false;
+        throw { code: 'APPOINTMENT_FEATURE_MIGRATION_REQUIRED', message: 'Appointment duration/overlap migration is missing.' };
+      }
+      throw error;
     }
-    throw error;
   }
 
   async deleteAppointment(id: string): Promise<void> {
@@ -122,40 +127,21 @@ export class SupabaseAgendaRepository implements AppointmentRepository, ClientRe
     const client = this.requireClient();
     const rows = await fetchAllRows<ClientRow>((from, to) => client.from('clients')
       .select('*', { count: 'exact' }).order('last_name').order('first_name').order('id').range(from, to));
-    return rows.map((row) => ({
-      id: row.id,
-      name: [row.first_name, row.last_name].filter(Boolean).join(' '),
-      firstName: row.first_name,
-      lastName: row.last_name,
-      phone: row.phone,
-      whatsappConsent: row.whatsapp_consent,
-      notes: row.notes,
-      createdAt: row.created_at,
-    }));
+    return rows.map(mapClientRow);
   }
 
   async findClientByPhone(phone: string): Promise<Client | null> {
     const { data, error } = await this.requireClient().from('clients').select('*').eq('phone', phone).maybeSingle();
     if (error) throw error;
     if (!data) return null;
-    const row = data as ClientRow;
-    return {
-      id: row.id,
-      name: [row.first_name, row.last_name].filter(Boolean).join(' '),
-      firstName: row.first_name,
-      lastName: row.last_name,
-      phone: row.phone,
-      whatsappConsent: row.whatsapp_consent,
-      notes: row.notes,
-      createdAt: row.created_at,
-    };
+    return mapClientRow(data as ClientRow);
   }
 
   async saveClient(item: Client): Promise<void> {
     const parts = item.name.trim().split(/\s+/);
     const firstName = item.firstName?.trim() || parts.shift() || '';
     const lastName = item.lastName?.trim() || parts.join(' ') || firstName;
-    const { error } = await this.requireClient().from('clients').upsert({
+    const payload: Record<string, unknown> = {
       id: item.id,
       first_name: firstName,
       last_name: lastName,
@@ -163,8 +149,28 @@ export class SupabaseAgendaRepository implements AppointmentRepository, ClientRe
       whatsapp_consent: item.whatsappConsent,
       notes: item.notes,
       created_at: item.createdAt,
-    });
+    };
+    if (item.recurrence !== undefined) {
+      payload['recurrence_frequency'] = item.recurrence?.frequency ?? null;
+      payload['recurrence_day'] = item.recurrence?.day ?? null;
+    }
+    const { error } = await this.requireClient().from('clients').upsert(payload);
+    if (error) {
+      if (item.recurrence !== undefined && isMissingClientRecurrenceColumns(error)) {
+        throw { code: 'CLIENT_RECURRENCE_MIGRATION_REQUIRED', message: 'Client recurrence migration is missing.' };
+      }
+      throw error;
+    }
+  }
+
+  async createImportedClient(contact: Pick<Client, 'firstName' | 'lastName' | 'phone'>): Promise<Client> {
+    const { data, error } = await this.requireClient().from('clients').insert({
+      first_name: contact.firstName,
+      last_name: contact.lastName,
+      phone: contact.phone,
+    }).select('*').single();
     if (error) throw error;
+    return mapClientRow(data as ClientRow);
   }
 
   async deleteClient(id: string): Promise<void> {
@@ -390,26 +396,6 @@ export class SupabaseAgendaRepository implements AppointmentRepository, ClientRe
   }
 }
 
-function appointmentRowForWrite(item: Appointment, options: AppointmentWriteOptions) {
-  return {
-    id: item.id,
-    client_id: item.clientId || null,
-    client_name: item.clientName,
-    phone: item.phone,
-    appointment_date: item.date,
-    appointment_time: item.time,
-    duration_minutes: item.durationMinutes ?? 30,
-    overlap_acknowledgement: options.overlapAcknowledgement ?? [],
-    service: item.service,
-    notes: item.notes,
-    status: item.status,
-    reminder_consent: item.reminderConsent,
-    created_at: item.createdAt,
-    employee_id: item.employeeId ?? null,
-    employee_name: item.employeeName || 'Admin',
-  };
-}
-
 function salonSettingsFromRow(value: unknown): SalonSettings {
   if (!isRecord(value) || typeof value['salon_name'] !== 'string' ||
       typeof value['default_country_code'] !== 'string' || typeof value['demo_data_enabled'] !== 'boolean') {
@@ -448,6 +434,58 @@ function isMissingAppointmentFeatureColumns(error: unknown): boolean {
   const code = typeof error['code'] === 'string' ? error['code'] : '';
   const message = typeof error['message'] === 'string' ? error['message'] : '';
   return ['PGRST204', '42703'].includes(code) && /duration_minutes|overlap_acknowledgement/i.test(message);
+}
+
+function isMissingClientRecurrenceColumns(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  const code = typeof error['code'] === 'string' ? error['code'] : '';
+  const message = [error['message'], error['details'], error['hint']]
+    .filter((value): value is string => typeof value === 'string').join(' ');
+  return ['PGRST204', '42703'].includes(code) && /recurrence_frequency|recurrence_day/i.test(message);
+}
+
+function mapClientRow(row: ClientRow): Client {
+  return {
+    id: row.id,
+    name: [row.first_name, row.last_name].filter(Boolean).join(' '),
+    firstName: row.first_name,
+    lastName: row.last_name,
+    phone: row.phone,
+    whatsappConsent: row.whatsapp_consent,
+    notes: row.notes,
+    createdAt: row.created_at,
+    recurrence: mapClientRecurrence(row),
+  };
+}
+
+function mapClientRecurrence(row: ClientRow): ClientRecurrence | null {
+  const { recurrence_frequency: frequency, recurrence_day: day } = row;
+  if (frequency == null && day == null) return null;
+  if ((frequency === 'weekly' && typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 7) ||
+      (frequency === 'monthly' && typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 31)) {
+    return { frequency, day };
+  }
+  throw new Error('Invalid client recurrence data returned from Supabase.');
+}
+
+function appointmentWritePayload(item: Appointment, options: AppointmentWriteOptions = {}) {
+  return {
+    id: item.id,
+    client_id: item.clientId || null,
+    client_name: item.clientName,
+    phone: item.phone,
+    appointment_date: item.date,
+    appointment_time: item.time,
+    duration_minutes: item.durationMinutes ?? 30,
+    overlap_acknowledgement: options.overlapAcknowledgement ?? [],
+    service: item.service,
+    notes: item.notes,
+    status: item.status,
+    reminder_consent: item.reminderConsent,
+    created_at: item.createdAt,
+    employee_id: item.employeeId ?? null,
+    employee_name: item.employeeName || 'Admin',
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

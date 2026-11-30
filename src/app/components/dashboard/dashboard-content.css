@@ -56,11 +56,22 @@
 .search { display: flex; align-items: center; gap: 8px; min-width: min(260px, 100%); padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--muted); }
 .search span { font-size: 18px; }
 .search input { width: 100%; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 12px; }
-.client-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.client-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
 .client-actions .search { width: 100%; min-width: 0; }
-.client-actions .primary { min-width: 0; max-width: 100%; }
+.client-actions .primary, .client-actions .secondary { min-width: 0; max-width: 100%; }
 .client-actions .primary img { width: 16px; height: 16px; }
 .client-actions .primary img.inverted { filter: invert(1); }
+.contact-import-privacy { margin: 10px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.contact-import-select-file { align-self: start; margin-top: 12px; }
+.contact-import-count { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
+.contact-import-list { display: grid; max-height: min(48dvh, 390px); gap: 7px; margin-top: 12px; overflow: auto; }
+.contact-import-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.contact-import-row.unavailable { opacity: .68; cursor: not-allowed; }
+.dialog .contact-import-row input { width: 18px; min-height: 18px; margin: 2px 0 0; padding: 0; accent-color: var(--accent); }
+.contact-import-details { display: grid; min-width: 0; gap: 3px; }
+.contact-import-details b { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.contact-import-details small { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.contact-import-details .contact-import-status { color: var(--accent); }
 .employee-row { display:grid; grid-template-columns:36px minmax(0,1fr) auto auto; align-items:center; gap:11px; min-height:66px; padding:8px 0; border-bottom:1px solid var(--line); }
 .employee-row:last-child { border-bottom:0; }
 .client-list { padding:0 18px; }
@@ -73,6 +84,14 @@
 .client-info b, .client-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .client-info b { font-size: 12px; font-weight: 600; }
 .client-info span { margin-top: 3px; color: var(--muted); font-size: 10px; }
+.client-info .client-recurrence { display: block; margin-top: 4px; color: var(--accent); font-size: 10px; font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; }
+.client-recurrence-fields { align-items: start; }
+.recurrence-summary { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-muted); }
+.recurrence-summary p { margin: 0; color: var(--ink); font-size: 11px; }
+.recurrence-summary .text-button { justify-self: start; padding-inline: 0; color: var(--accent); }
+.recurrence-scrim { z-index: 11; }
+.recurrence-dialog .recurrence-weekday { margin: -6px 0 0; color: var(--muted); font-size: 11px; }
+.recurrence-dialog .recurrence-weekday strong { color: var(--ink); font-weight: 600; }
 .consent-pill.yes { background: #E9F4ED; color: #34734D; }
 .workspace.dark .consent-pill.yes { background: #20372A; color: #9BD0AE; }
 .client-count { color: var(--muted); font-size: 10px; white-space: nowrap; }
@@ -90,6 +109,13 @@
 .reminder-preview p { margin: 7px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
 .settings-card form { display: grid; gap: 14px; padding: 20px 22px; }
 .settings-card label, .dialog form > label { display: grid; gap: 6px; color: var(--ink); font-size: 11px; font-weight: 550; }
+.salon-name-setting { display: grid; gap: 6px; }
+.salon-name-controls { display: flex; align-items: center; gap: 8px; }
+.salon-name-lock { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; }
+.salon-name-lock input { width: 100%; }
+.salon-name-controls .secondary { flex: 0 0 auto; }
+#salon-name:disabled { background: var(--surface-muted); color: var(--muted); cursor: not-allowed; }
+.salon-name-setting small { line-height: 1.4; }
 .settings-card input, .settings-card textarea, .dialog input, .dialog select, .dialog textarea { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 12px; }
 .settings-card textarea, .dialog textarea { min-height: 86px; resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }

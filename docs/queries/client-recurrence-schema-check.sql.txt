@@ -1,0 +1,61 @@
+-- Controllo in sola lettura prima di definire la modifica per la ricorrenza clienti.
+-- Eseguire nel SQL Editor del progetto Supabase previsto per Sissy Hairstyle Agenda.
+-- Il testo contiene esclusivamente SELECT: non crea né modifica oggetti o dati.
+
+SELECT 'context' AS section,
+       jsonb_build_object('database', current_database(), 'role', current_user) AS result
+UNION ALL
+SELECT 'table' AS section,
+       jsonb_build_object(
+         'exists', to_regclass('public.clients') IS NOT NULL,
+         'rls_enabled', c.relrowsecurity,
+         'rls_forced', c.relforcerowsecurity
+       ) AS result
+FROM (SELECT to_regclass('public.clients') AS oid) AS target
+LEFT JOIN pg_catalog.pg_class AS c ON c.oid = target.oid
+UNION ALL
+SELECT 'columns' AS section,
+       COALESCE(
+         jsonb_agg(
+           jsonb_build_object(
+             'name', column_name,
+             'data_type', data_type,
+             'udt_name', udt_name,
+             'nullable', is_nullable,
+             'default', column_default
+           ) ORDER BY ordinal_position
+         ),
+         '[]'::jsonb
+       ) AS result
+FROM information_schema.columns
+WHERE table_schema = 'public' AND table_name = 'clients'
+UNION ALL
+SELECT 'constraints' AS section,
+       COALESCE(
+         jsonb_agg(
+           jsonb_build_object(
+             'name', conname,
+             'type', contype,
+             'definition', pg_catalog.pg_get_constraintdef(oid)
+           ) ORDER BY conname
+         ),
+         '[]'::jsonb
+       ) AS result
+FROM pg_catalog.pg_constraint
+WHERE conrelid = to_regclass('public.clients') AND contype IN ('c', 'u', 'f')
+UNION ALL
+SELECT 'policies' AS section,
+       COALESCE(
+         jsonb_agg(
+           jsonb_build_object(
+             'name', policyname,
+             'command', cmd,
+             'roles', roles,
+             'using', qual,
+             'with_check', with_check
+           ) ORDER BY policyname
+         ),
+         '[]'::jsonb
+       ) AS result
+FROM pg_catalog.pg_policies
+WHERE schemaname = 'public' AND tablename = 'clients';

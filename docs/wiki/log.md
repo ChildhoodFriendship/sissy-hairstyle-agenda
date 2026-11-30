@@ -10,17 +10,42 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-11-30 — removed local appointment/client persistence
+
+- Removed the standalone `LocalStorageRepository` implementation for appointments, clients, backups, and demo records; `SupabaseAgendaRepository` no longer inherits browser-data persistence methods and has no local fallback for those records.
+- Retained `LegacySalonSettingsStorage` solely to read, validate, and remove the old `sissy-agenda-settings-v1` record during migration to Supabase. Theme preference and the Supabase Auth session remain browser-side.
+- Updated repository tests and the canonical agenda/settings Wiki. Tests were not run per the static-only/no-test instruction; build and typecheck were not run. No database or deployment action.
+
 ### 2026-11-29 — recurring appointment series (static-only)
 
 - Added a weekly recurrence date helper, prefilled/editable setup dialog, per-occurrence preflight for duration/work schedule/capacity/overlap, whole-series overlap confirmation, and batch persistence. Supabase uses one multi-row insert statement. An initial standalone LocalStorage batch implementation was subsequently removed; appointments remain separate rows and there is no series-wide edit/delete metadata.
 - Updated the canonical appointments Wiki, agenda overview, project overview, TODO, and generated Italian manual from Wiki source. No database migration or remote service was changed or checked.
 - Tests were added but not run at the user's explicit request. Build, typecheck, browser rendering, live Supabase trigger/schema verification, and deployment were not checked. Static checks passed: `npm run validate-wiki`, `python scripts/generate_user_manual.py --check`, and `git diff --check`.
 
-### 2026-11-30 — removed local appointment/client persistence
+### 2026-11-29 — client booking-recurrence preference
 
-- Removed the standalone `LocalStorageRepository` implementation for appointments, clients, backups, and demo records; `SupabaseAgendaRepository` no longer inherits browser-data persistence methods and has no local fallback for those records.
-- Retained `LegacySalonSettingsStorage` solely to read, validate, and remove the old `sissy-agenda-settings-v1` record during migration to Supabase. Theme preference and the Supabase Auth session remain browser-side.
-- Updated repository tests and the canonical agenda/settings Wiki. Tests were not run per the static-only/no-test instruction; build and typecheck were not run. No database or deployment action.
+- Added an optional weekly or monthly booking preference to client records, with ISO weekdays (Monday = 1) or calendar days (1–31). It is informational and never creates appointments automatically. Ordinary client edits omit recurrence columns unless the preference changes.
+- The user supplied a read-only catalog result for `public.clients`: RLS is enabled, and neither recurrence column exists. Added the guarded migration `supabase/migrations/20261129170000_client_booking_recurrence.sql`; the matching `.txt` handoff is `docs/queries/client-booking-recurrence.sql.txt` for manual application. At the initial handoff, no recurrence migration had been applied. The user confirmed the earlier appointment migration targeted the intended project; the client catalog result itself did not include a project ref.
+- Verification: all Supabase repository tests passed (19), all database-constraint tests passed (11), and repository constraint tests passed (5). The full dashboard spec passed 46 of 49 tests; the same three pre-existing failures remain in employee-slot display, concurrent appointment client-save, and half-hour validation. Production build, browser rendering, and live migration read-back were not run.
+- Follow-up: the first SQL Editor attempt reported PostgreSQL `42P01` for the temporary expected-constraint table. Wrapped the migration's preflight, DDL, constraint verification, comments, and temporary table lifecycle in a single `DO` block in the migration and `.txt` handoff, avoiding reliance on cross-statement transaction/session behavior. The live schema after the failed attempt has not been rechecked; no successful migration is claimed.
+
+### 2026-11-29 — temporary salon-name unlock
+
+- Locked the salon-name field by default. **Modifica** requires confirmation before enabling it; leaving the settings view or creating a fresh dashboard instance returns it to the locked state. The temporary unlock is in-memory only and requires no database change.
+- Updated the settings Wiki and regenerated the Italian manual from its marked Wiki source block.
+- Verification: the two focused salon-name tests passed. The dashboard spec passed 40 tests and retained three unrelated failures that also appeared in the test-first run before the implementation. Wiki validation, manual `--check`, and `git diff --check` passed; the build was not run.
+
+### 2026-11-29 — web vCard contact import
+
+- Completed the browser-side vCard preview/import flow for selected valid contacts, duplicate phone handling, and invalid-record review. The import writes only first name, last name, and phone; database defaults supply the remaining client fields, including false WhatsApp consent.
+- The existing `public.clients` definition already contains these fields and defaults, so no SQL migration/query was added. This is a repository-schema conclusion and does not establish the live client schema; the separately supplied appointment catalog result is recorded below.
+- Corrected the import checkbox sizing against the dialog's general input styles and regenerated `docs/manual/user-manual-it.md` from the marked Wiki source block.
+- Verification: the focused VCF parser, dashboard import, and repository insert selection passed (6 tests across 3 test files); `npm run build` passed with the dashboard in a lazy chunk; `npm run validate-wiki`, manual `--check`, and `git diff --check` passed. Node.js v23.11.0 emitted its non-LTS warning. Browser rendering remains unverified.
+
+### 2026-11-29 — read-only appointment migration audit
+
+- A user-supplied catalog-only result matched the appointment-duration migration: both columns, defaults, nullability and three checks were reported; RLS was enabled on appointments, employees and daily work schedules with the expected owner policies; all three expected appointment triggers were enabled for normal writes and referenced matching function definitions; `appointments_owner_confirmed_assignee_idx` was absent.
+- The result reported database `postgres` and role `postgres` but did not include the project ref. The target database identity therefore remains unverified against the application/dashboard project. No SQL, migration, deployment or live behavior test was performed.
 
 ### 2026-11-25 — appointment duration and overlap preparation
 

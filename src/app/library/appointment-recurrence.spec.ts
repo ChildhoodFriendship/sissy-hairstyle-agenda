@@ -1,25 +1,25 @@
-import { describe, expect, it } from 'vitest';
-import { appointmentRecurrenceDates } from './appointment-recurrence';
+import { appointmentRecurrenceDates, appointmentRecurrenceNextDate } from './appointment-recurrence';
 
 describe('appointmentRecurrenceDates', () => {
-  it('includes the start date and repeats every selected number of weeks through the inclusive expiry date', () => {
-    expect(appointmentRecurrenceDates('2026-12-01', 2, '2027-01-12')).toEqual([
-      '2026-12-01', '2026-12-15', '2026-12-29', '2027-01-12',
+  it('includes the first date and repeats on the same weekday through the end date', () => {
+    expect(appointmentRecurrenceDates('2026-11-06', 2, '2026-12-18')).toEqual([
+      '2026-11-06', '2026-11-20', '2026-12-04', '2026-12-18',
     ]);
   });
 
-  it('keeps a single occurrence when the expiry date is the start date', () => {
-    expect(appointmentRecurrenceDates('2026-12-01', 4, '2026-12-01')).toEqual(['2026-12-01']);
+  it('returns the first repeat date for the selected weekly interval', () => {
+    expect(appointmentRecurrenceNextDate('2026-11-06', 3)).toBe('2026-11-27');
   });
 
-  it.each([
-    { start: '', interval: 1, end: '2026-12-01' },
-    { start: '2026-12-01', interval: 0, end: '2027-01-01' },
-    { start: '2026-12-01', interval: 5, end: '2027-01-01' },
-    { start: '2026-12-01', interval: 2.5, end: '2027-01-01' },
-    { start: '2026-02-30', interval: 1, end: '2026-03-30' },
-    { start: '2026-12-15', interval: 1, end: '2026-12-01' },
-  ])('returns no occurrences for invalid recurrence input %#', ({ start, interval, end }) => {
-    expect(appointmentRecurrenceDates(start, interval, end)).toEqual([]);
+  it('rejects invalid dates, unsupported intervals, and an end date before the first repeat', () => {
+    expect(appointmentRecurrenceDates('', 1, '2026-12-01')).toEqual([]);
+    expect(appointmentRecurrenceDates('2026-02-29', 1, '2026-04-01')).toEqual([]);
+    expect(appointmentRecurrenceDates('2026-02-30', 1, '2026-03-30')).toEqual([]);
+    expect(appointmentRecurrenceDates('2026-12-01', 0, '2027-01-01')).toEqual([]);
+    expect(appointmentRecurrenceDates('2026-12-01', 5, '2027-01-01')).toEqual([]);
+    expect(appointmentRecurrenceDates('2026-12-01', 2.5, '2027-01-01')).toEqual([]);
+    expect(appointmentRecurrenceDates('2026-12-15', 1, '2026-12-01')).toEqual([]);
+    expect(appointmentRecurrenceDates('2026-11-06', 2, '2026-11-13')).toEqual([]);
+    expect(appointmentRecurrenceNextDate('2026-11-06', 0)).toBeNull();
   });
 });

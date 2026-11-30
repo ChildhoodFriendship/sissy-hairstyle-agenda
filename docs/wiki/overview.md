@@ -22,7 +22,7 @@ The wiki is organized into the [agenda area](agenda/overview.md), which document
 - Registers accounts with username, email, and password and accepts username/password login through a Supabase Edge Function.
 - Shows a dedicated email-based password recovery page.
 - Prefills appointment contact details when the operator selects a saved client.
-- Adds and edits client records from the client screen.
+- Adds and edits client records from the client screen, including an optional weekly/monthly booking preference that does not create appointments automatically.
 - Opens a consent-gated WhatsApp reminder from an appointment card for review and manual sending.
 - Configures light or dark appearance from the login or agenda screen; the selected theme is retained in the browser.
 - Authenticates operators through Supabase Auth when the project configuration and database setup are available.
