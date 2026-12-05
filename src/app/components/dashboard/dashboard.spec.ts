@@ -708,6 +708,7 @@ describe('Dashboard', () => {
       openForm(): void;
       changeDraftDate(date: string): void;
       formTimes(): string[];
+      draft: { firstName: string; lastName: string; phone: string; date: string; time: string; endTime: string; service: string; notes: string; reminderConsent: boolean; addToContacts: boolean; employeeId: string | null };
     };
     await state.load();
     const date = state.selectedDate();
@@ -724,6 +725,12 @@ describe('Dashboard', () => {
 
     state.openForm();
     await fixture.whenStable();
+    Object.assign(state.draft, {
+      firstName: 'Ada', lastName: 'Lovelace', phone: '3331234567', time: '10:00', endTime: '10:30',
+      service: 'Taglio', notes: 'Nota test', reminderConsent: true, addToContacts: true, employeeId: null,
+    });
+    fixture.detectChanges();
+    const firstNameInput = fixture.nativeElement.querySelector('input[name="firstName"]');
     state.changeDraftDate('2030-12-06');
     await fixture.whenStable();
     fixture.detectChanges();
@@ -737,6 +744,29 @@ describe('Dashboard', () => {
     expect([...fixture.nativeElement.querySelectorAll('.free-slot')]
       .map((button: HTMLButtonElement) => button.textContent?.trim())).toEqual(agendaSlots);
     expect(state.formTimes()).toContain('11:00');
+    expect(fixture.nativeElement.querySelector('input[name="firstName"]')).toBe(firstNameInput);
+    expect(state.draft).toMatchObject({
+      firstName: 'Ada', lastName: 'Lovelace', phone: '3331234567', date: '2030-12-06',
+      time: '', endTime: '', service: 'Taglio', notes: 'Nota test', reminderConsent: true,
+      addToContacts: true, employeeId: null,
+    });
+  });
+
+  it('places the appointment date and assignee on separate form rows', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    (fixture.componentInstance as unknown as { openForm(): void }).openForm();
+    fixture.detectChanges();
+
+    const date = fixture.nativeElement.querySelector('input[name="date"]') as HTMLInputElement;
+    const assignee = fixture.nativeElement.querySelector('select[name="employeeId"]') as HTMLSelectElement;
+    const start = fixture.nativeElement.querySelector('[name="time"]') as HTMLInputElement | HTMLSelectElement;
+    const end = fixture.nativeElement.querySelector('select[name="endTime"]') as HTMLSelectElement;
+
+    expect(date.closest('.two-fields')).toBeNull();
+    expect(assignee.closest('.two-fields')).toBeNull();
+    expect(start.closest('.two-fields')).toBe(end.closest('.two-fields'));
   });
 
   it('opens in the dark theme and persists a light-theme choice', async () => {
@@ -934,6 +964,71 @@ describe('Dashboard', () => {
     expect(saveClientCalls).toBe(0);
     expect(savedAppointment?.clientId).toBe('');
     expect(savedAppointment?.status).toBe('confirmed');
+  });
+
+  it('saves an appointment with only the client first name', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      selectedDate(): string;
+      draft: { clientId?: string; firstName: string; lastName: string; phone: string; date: string; time: string; endTime: string; service: string; notes: string; reminderConsent: boolean; addToContacts: boolean; employeeId: string | null };
+      saveAppointment(): Promise<void>;
+    };
+    Object.assign(instance.draft, { clientId: '', firstName: 'Katia', lastName: '', phone: '+393331234570', date: instance.selectedDate(), time: '10:00', endTime: '10:30', service: '', notes: '', reminderConsent: false, addToContacts: false, employeeId: null });
+
+    await instance.saveAppointment();
+
+    expect(savedAppointment?.clientName).toBe('Katia');
+  });
+
+  it('saves a client with only the first name', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      addClient(): void;
+      clientDraft: { firstName: string; lastName: string; phone: string; notes: string; whatsappConsent: boolean };
+      saveClient(): Promise<void>;
+    };
+    instance.addClient();
+    Object.assign(instance.clientDraft, { firstName: 'Katia', lastName: '', phone: '3331234570', notes: '', whatsappConsent: false });
+
+    await instance.saveClient();
+
+    expect(savedClient?.firstName).toBe('Katia');
+    expect(savedClient?.lastName).toBe('');
+    expect(savedClient?.name).toBe('Katia');
+  });
+
+  it('preserves an empty surname when selecting or editing a one-name client', async () => {
+    const oneNameClient: Client = {
+      ...sampleClient,
+      id: 'one-name-client',
+      name: 'Katia',
+      firstName: 'Katia',
+      lastName: '',
+    };
+    clientRows = [oneNameClient];
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const instance = fixture.componentInstance as unknown as {
+      clients: { set(value: Client[]): void };
+      draft: { firstName: string; lastName: string };
+      clientDraft: { firstName: string; lastName: string };
+      selectAppointmentClient(id: string): void;
+      editClient(client: Client): void;
+    };
+    instance.clients.set([oneNameClient]);
+
+    instance.selectAppointmentClient(oneNameClient.id);
+    instance.editClient(oneNameClient);
+
+    expect(instance.draft.firstName).toBe('Katia');
+    expect(instance.draft.lastName).toBe('');
+    expect(instance.clientDraft.firstName).toBe('Katia');
+    expect(instance.clientDraft.lastName).toBe('');
   });
 
   it('saves a new client before its appointment when the directory opt-in is checked', async () => {
@@ -1332,6 +1427,45 @@ describe('Dashboard', () => {
       lastName: 'Bianchi',
       phone: '+393337654321',
     });
+  });
+
+  it('imports a vCard contact without a surname', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance as unknown as {
+      view: { set(value: string): void };
+      openContactImport(): void;
+      readContactFiles(event: Event): Promise<void>;
+      saveContactImports(): Promise<void>;
+    };
+    component.view.set('clients');
+    component.openContactImport();
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input[type="file"][accept*=".vcf"]') as HTMLInputElement;
+    const file = {
+      name: 'contatto-senza-cognome.vcf',
+      text: async () => [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'N:;Katia;;;',
+        'FN:Katia',
+        'TEL;TYPE=CELL:+39 333 7654322',
+        'END:VCARD',
+      ].join(String.fromCharCode(13, 10)),
+    } as File;
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+
+    await component.readContactFiles({ currentTarget: input } as unknown as Event);
+    fixture.detectChanges();
+    const checkbox = fixture.nativeElement.querySelector('.contact-import-row input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.disabled).toBe(false);
+
+    await component.saveContactImports();
+
+    expect(createImportedClientCalls).toBe(1);
+    expect(importedClientPayload).toEqual({ firstName: 'Katia', lastName: '', phone: '+393337654322' });
   });
 
   it('shows the employee screen and only asks for first and last name', async () => {

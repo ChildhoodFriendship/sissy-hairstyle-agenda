@@ -6,6 +6,7 @@ import {
   validateAppointmentDuration,
   validateAppointmentTime,
   validateName,
+  validateOptionalName,
   validateServiceName,
   validateUsername,
   validateWorkSlots,
@@ -19,6 +20,13 @@ describe('database constraints and user-facing errors', () => {
     expect(validateName('   ', 'Cognome')).toContain('obbligatorio');
     expect(validateServiceName('a'.repeat(100))).toBeNull();
     expect(validateServiceName('a'.repeat(101))).toContain('massimo 100');
+  });
+
+  it('allows an empty optional name while validating non-empty values', () => {
+    expect(validateOptionalName('', 'Cognome')).toBeNull();
+    expect(validateOptionalName('   ', 'Cognome')).toBeNull();
+    expect(validateOptionalName('Rossi', 'Cognome')).toBeNull();
+    expect(validateOptionalName('a'.repeat(101), 'Cognome')).toContain('massimo 100');
   });
 
   it('rejects appointment times that the database work-slot trigger cannot accept', () => {

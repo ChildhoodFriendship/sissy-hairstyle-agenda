@@ -98,7 +98,7 @@ describe('SupabaseAgendaRepository client recurrence', () => {
       .rejects.toThrow('Invalid client recurrence data returned from Supabase.');
   });
 
-  it('writes recurrence values and clears them without sending optional columns for legacy saves', async () => {
+  it('writes recurrence values, preserves a blank surname, and omits optional columns for legacy saves', async () => {
     const upsert = vi.fn().mockResolvedValue({ error: null });
     const from = vi.fn().mockReturnValue({ upsert });
     TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: { from } }] });
@@ -111,12 +111,14 @@ describe('SupabaseAgendaRepository client recurrence', () => {
     await repository.saveClient({ ...base, recurrence: { frequency: 'weekly', day: 1 } });
     await repository.saveClient({ ...base, id: 'client-2', recurrence: null });
     await repository.saveClient({ ...base, id: 'client-3' });
+    await repository.saveClient({ ...base, id: 'client-4', name: 'Katia', firstName: 'Katia', lastName: '' });
 
     const payloads = upsert.mock.calls.map(([payload]) => payload as Record<string, unknown>);
     expect(payloads[0]).toMatchObject({ recurrence_frequency: 'weekly', recurrence_day: 1 });
     expect(payloads[1]).toMatchObject({ recurrence_frequency: null, recurrence_day: null });
     expect(payloads[2]).not.toHaveProperty('recurrence_frequency');
     expect(payloads[2]).not.toHaveProperty('recurrence_day');
+    expect(payloads[3]).toMatchObject({ first_name: 'Katia', last_name: '' });
   });
 
   it('identifies missing recurrence columns when saving a recurring client', async () => {

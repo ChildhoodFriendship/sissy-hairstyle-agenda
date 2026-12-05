@@ -82,9 +82,9 @@ L’agenda mostra gli appuntamenti della data selezionata, divisi per Sissy e pe
 #### Creare un appuntamento
 
 1. Apri **Agenda** e scegli **Nuovo appuntamento**.
-2. Inserisci nome, cognome e telefono della cliente. Seleziona una cliente salvata per precompilare i dati oppure scegli **Nuova cliente** per svuotare i campi.
+2. Inserisci nome e telefono della cliente; il cognome è facoltativo. Seleziona una cliente salvata per precompilare i dati oppure scegli **Nuova cliente** per svuotare i campi.
 3. Se la nuova cliente deve comparire nella rubrica, seleziona **Aggiungi anche alla Rubrica Clienti**.
-4. Scegli data, ora di inizio, ora di fine e persona assegnata. La durata predefinita è di 30 minuti; puoi selezionare intervalli più lunghi di mezz’ora in mezz’ora, entro il turno. Inserisci, se necessario, servizio, note e consenso WhatsApp.
+4. Scegli la data e la persona assegnata, poi seleziona l’ora di inizio e di fine. Cambiando data, le disponibilità vengono ricaricate e gli orari vanno scelti di nuovo; gli altri dati inseriti restano nel modulo. La durata predefinita è di 30 minuti; puoi selezionare intervalli più lunghi di mezz’ora in mezz’ora, entro il turno. Inserisci, se necessario, servizio, note e consenso WhatsApp.
 5. Se vuoi una serie, seleziona **Rendi ricorrente**. Nella finestra puoi correggere data iniziale, ora e servizio, scegliere di ripetere ogni 1, 2, 3 o 4 settimane e impostare la data di scadenza. La scadenza è inclusiva; gli appuntamenti mantengono lo stesso giorno della settimana e la stessa ora.
 6. Scegli **Salva appuntamento**. Durante una modifica, scegli **Salva modifiche**.
 
@@ -112,18 +112,18 @@ La schermata **Clienti** contiene i contatti visibili nella rubrica. Puoi cercar
 #### Gestire la rubrica
 
 1. Apri **Clienti** e scegli **Aggiungi cliente**.
-2. Inserisci nome, cognome e telefono; aggiungi eventuali note e, se la cliente prenota con regolarità, seleziona **Cliente con prenotazione ricorrente**, scegli la frequenza e indica il giorno.
+2. Inserisci nome e telefono; il cognome è facoltativo. Aggiungi eventuali note e, se la cliente prenota con regolarità, seleziona **Cliente con prenotazione ricorrente**, scegli la frequenza e indica il giorno.
 3. Usa **Modifica** per aggiornare un contatto. Per rimuoverlo, scegli **Elimina** e conferma nella finestra che appare in alto.
 4. Per iniziare un appuntamento con i dati di una cliente, usa l’icona dell’agenda nella sua riga.
 
 #### Importare contatti da iPhone
 
-1. Nell’app **Contatti**, tieni premuta la lista da esportare e scegli **Esporta**. Includi nome, cognome e telefono, quindi salva la vCard (`.vcf`) in **File**.
+1. Nell’app **Contatti**, tieni premuta la lista da esportare e scegli **Esporta**. Includi nome e telefono; il cognome è facoltativo. Salva la vCard (`.vcf`) in **File**.
 2. In Sissy Hairstyle Agenda apri **Clienti**, scegli **Importa contatti** e poi **Scegli file .vcf**.
 3. Controlla l’anteprima, deseleziona le persone che non vuoi aggiungere e scegli **Importa selezionati**. I numeri già in rubrica, duplicati nel file e i record non validi sono segnalati e non vengono selezionati automaticamente.
 4. Verifica i contatti aggiunti nella rubrica. L’importazione non trasferisce email, indirizzi o foto e non registra il consenso WhatsApp.
 
-Il file vCard viene letto nel browser sul dispositivo. Nel database vengono inviati solo nome, cognome e telefono dei contatti selezionati; se un salvataggio fallisce, puoi correggere il problema e riprovare dalla stessa anteprima.
+Il file vCard viene letto nel browser sul dispositivo. Nel database vengono inviati solo nome, eventuale cognome e telefono dei contatti selezionati; se un salvataggio fallisce, puoi correggere il problema e riprovare dalla stessa anteprima.
 
 Inserisci il numero italiano senza prefisso `+39`: il prefisso non appare nel campo o nell’elenco, ma viene conservato nei dati. Numeri non validi o con un prefisso internazionale diverso non possono essere salvati. La cancellazione del contatto non elimina gli appuntamenti, che conservano i dati registrati al momento della prenotazione.
 

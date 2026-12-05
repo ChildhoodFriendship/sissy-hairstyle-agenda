@@ -140,7 +140,8 @@ export class SupabaseAgendaRepository implements AppointmentRepository, ClientRe
   async saveClient(item: Client): Promise<void> {
     const parts = item.name.trim().split(/\s+/);
     const firstName = item.firstName?.trim() || parts.shift() || '';
-    const lastName = item.lastName?.trim() || parts.join(' ') || firstName;
+    const fallbackLastName = parts[0] === firstName ? parts.slice(1).join(' ') : parts.join(' ');
+    const lastName = item.lastName === undefined ? fallbackLastName : item.lastName.trim();
     const payload: Record<string, unknown> = {
       id: item.id,
       first_name: firstName,

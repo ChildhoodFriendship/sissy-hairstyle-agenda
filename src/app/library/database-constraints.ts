@@ -34,6 +34,10 @@ export function validateName(value: string, label: string): string | null {
   return null;
 }
 
+export function validateOptionalName(value: string, label: string): string | null {
+  return value.trim() ? validateName(value, label) : null;
+}
+
 export function validateServiceName(value: string): string | null {
   const length = Array.from(value.trim()).length;
   if (!length) return 'Inserisci il nome del servizio.';
