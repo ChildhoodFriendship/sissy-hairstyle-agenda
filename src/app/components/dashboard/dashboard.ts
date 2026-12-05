@@ -54,7 +54,7 @@ type RecurrenceOverlap = { appointment: Appointment; overlaps: Appointment[] };
         }
         @if (view()==='agenda') {
           <section class="page-heading" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><div><h1>{{ copy.agenda.title }}</h1></div><button class="primary new-button" (click)="openForm()">＋ <span>{{ copy.common.newAppointment }}</span></button></section>
-          <section class="datebar" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><button class="icon-button previous-day" (click)="shiftDate(-1)" aria-label="Giorno precedente"><img class="date-arrow" [class.inverted]="darkMode()" src="/assets/arrow_right.svg" alt="" aria-hidden="true" /></button><div class="date-chip"><input type="date" aria-label="Data agenda" [ngModel]="selectedDate()" (ngModelChange)="selectDay($event)" /></div><button class="icon-button next-day" (click)="shiftDate(1)" aria-label="Giorno successivo"><img class="date-arrow" [class.inverted]="darkMode()" src="/assets/arrow_left.svg" alt="" aria-hidden="true" /></button><button class="today-button" (click)="selectDay(today)">Oggi</button></section>
+          <section class="datebar" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><button class="icon-button previous-day" (click)="shiftDate(-1)" aria-label="Giorno precedente"><img class="date-arrow" [class.inverted]="darkMode()" src="/assets/arrow_right.svg" alt="" aria-hidden="true" /></button><div class="date-chip"><input type="date" lang="it-IT" aria-label="Data agenda" [ngModel]="selectedDate()" (ngModelChange)="selectDay($event)" /></div><button class="icon-button next-day" (click)="shiftDate(1)" aria-label="Giorno successivo"><img class="date-arrow" [class.inverted]="darkMode()" src="/assets/arrow_left.svg" alt="" aria-hidden="true" /></button><button class="today-button" (click)="selectDay(today)">Oggi</button></section>
           <section class="agenda-card" animate.enter="ui-fade-in" animate.leave="ui-fade-out"><div class="card-title"><div><p class="eyebrow">{{ selectedDate() === today ? 'OGGI' : 'AGENDA DEL GIORNO' }}</p><h2>{{ displayDate(selectedDate()) }}</h2><p class="agenda-total">Appuntamenti totali: {{ todayAppointments().length }}</p></div></div>
             <div class="agenda-view-controls">
               <button type="button" class="secondary agenda-view-toggle" [attr.aria-pressed]="singleAgendaView()" (click)="toggleSingleAgendaView()">{{ copy.agenda.singleView }}</button>
@@ -133,23 +133,23 @@ type RecurrenceOverlap = { appointment: Appointment; overlaps: Appointment[] };
         [saving]="shiftSaving()" [error]="shiftError()" (dismiss)="closeShiftEditor()" (saveHours)="saveHours($event)" />
     }
     @if(formOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="appointmentSaving()" (click)="closeForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">{{ editingId()?'APPUNTAMENTO':'NUOVO · 01 / 01' }}</p><h2 id="form-title">{{ editingId()?'Modifica appuntamento':'Aggiungi all’agenda' }}</h2><p class="subtitle">I campi con * sono obbligatori.</p><form [attr.aria-busy]="appointmentSaving()" [attr.inert]="appointmentSaving() ? '' : null" (submit)="$event.preventDefault(); saveAppointment()"><label>Cliente<select name="clientId" [ngModel]="draft.clientId || ''" (ngModelChange)="selectAppointmentClient($event)"><option value="">Nuova cliente</option>@for(client of clients();track client.id){<option [value]="client.id">{{ client.name }}</option>}</select></label><label class="check"><input type="checkbox" name="addToContacts" [(ngModel)]="draft.addToContacts" /><span>Aggiungi anche alla Rubrica Clienti</span></label><label>Nome *<input name="firstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="draft.firstName" /></label><label>Cognome *<input name="lastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="draft.lastName" /></label><label>Telefono *<input name="phone" type="tel" maxlength="24" required autocomplete="tel" placeholder="333 1234567" [ngModel]="draft.phone" (ngModelChange)="draft.phone = phoneForDisplay($event)" /></label>
-      <div class="two-fields"><label>Data *<div class="picker-field"><input #datePicker name="date" type="date" required [ngModel]="draft.date" (ngModelChange)="changeDraftDate($event)" /><button type="button" (click)="showPicker(datePicker)" aria-label="Scegli la data">▦</button></div></label>
+      <div class="two-fields"><label>Data *<div class="picker-field"><input #datePicker name="date" type="date" lang="it-IT" required [ngModel]="draft.date" (ngModelChange)="changeDraftDate($event)" /><button type="button" (click)="showPicker(datePicker)" aria-label="Scegli la data">▦</button></div></label>
       <label>Seguito da<select name="employeeId" [ngModel]="draft.employeeId" (ngModelChange)="changeDraftPerson($event)"><option [ngValue]="null">Sissy</option>@if(legacyEmployeeName(); as legacyName){<option [ngValue]="legacyEmployeeAssignmentValue" disabled>{{ legacyName }} (non attivo)</option>}@if(archivedEmployee(); as archived){<option [ngValue]="archived.id" disabled>{{ archivedEmployeeName() }} (non attivo)</option>}@for(employee of activeEmployees();track employee.id){<option [ngValue]="employee.id">{{ employee.firstName }} {{ employee.lastName }}</option>}</select></label></div>
       <div class="two-fields">
-      @if (shiftState() === 'missing') {
-        <label>{{ copy.agenda.appointmentStart }} *<div class="picker-field"><input #timePicker name="time" type="time" step="1800" required [ngModel]="draft.time" (ngModelChange)="changeDraftTime($event)" /><button type="button" (click)="showPicker(timePicker)" aria-label="Scegli l’ora di inizio">◷</button></div></label>
+      @if (formShiftState() === 'missing') {
+        <label>{{ copy.agenda.appointmentStart }} *<div class="picker-field"><input #timePicker name="time" type="time" lang="it-IT" step="1800" required [ngModel]="draft.time" (ngModelChange)="changeDraftTime($event)" /><button type="button" (click)="showPicker(timePicker)" aria-label="Scegli l’ora di inizio">◷</button></div></label>
       } @else {
         @let choices = formTimes();
         <label>{{ copy.agenda.appointmentStart }} *<select name="time" required [ngModel]="draft.time" (ngModelChange)="changeDraftTime($event)"><option value="">Scegli un orario</option>@for (time of choices; track time) {<option [value]="time">{{ time }}</option>}</select></label>
-        @if (shiftState() === 'error') {<p role="alert">Disponibilità non caricata. <button class="text-button" type="button" (click)="refreshHours()">Riprova</button></p>}
-        @else if (shiftState() === 'loading') {<small role="status">Caricamento dei turni…</small>}
+        @if (formShiftState() === 'error') {<p role="alert">Disponibilità non caricata. <button class="text-button" type="button" (click)="refreshHours()">Riprova</button></p>}
+        @else if (formShiftState() === 'loading') {<small role="status">Caricamento dei turni…</small>}
         @else if (!choices.length) {<small role="status">Nessuna fascia disponibile per questa persona. Scegli un’altra data o persona, oppure imposta il turno nell’agenda.</small>}
       }
       <label>{{ copy.agenda.appointmentEnd }} *<select name="endTime" required [ngModel]="draft.endTime" (ngModelChange)="changeDraftEndTime($event)"><option value="">Scegli l’ora di fine</option>@for (option of formEndTimes(); track option.value) {<option [value]="option.value">{{ option.label }}</option>}</select></label>
       @if (draft.time && !formEndTimes().length) {<small role="status">{{ copy.agenda.noEndTimes }}</small>}
       </div>
       <label>Servizio<select name="service" [(ngModel)]="draft.service"><option value="">Nessun servizio indicato</option>@for(service of settingsDraft.services;track service){<option [value]="service">{{ service }}</option>}</select></label><label>Note<textarea name="notes" rows="3" [(ngModel)]="draft.notes"></textarea></label><label class="check"><input type="checkbox" name="reminderConsent" [(ngModel)]="draft.reminderConsent" /><span>Il cliente ha acconsentito a ricevere promemoria WhatsApp</span></label>@if(!editingId()){<label>Rendere questo appuntamento ricorrente?<select name="appointmentRecurrence" [value]="recurrenceEnabled() ? 'yes' : 'no'" (change)="setAppointmentRecurrence($event)"><option value="no">No</option><option value="yes">Sì, configura la ricorrenza</option></select></label>@if(appointmentRecurrence(); as recurrence){<div class="recurrence-summary"><p>Ogni {{ recurrence.intervalWeeks }} {{ recurrence.intervalWeeks === 1 ? 'settimana' : 'settimane' }} fino al {{ recurrence.untilDate }}</p><button class="text-button" type="button" (click)="openAppointmentRecurrenceDialog()">Modifica ricorrenza</button></div>}}@if(formError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ formError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="appointmentSaving()" (click)="closeForm()">Annulla</button><button class="primary" type="submit" [disabled]="appointmentSaving()">{{ appointmentSaving() ? 'Salvataggio…' : (editingId() ? 'Salva modifiche' : 'Salva appuntamento') }}</button></div></form></section></div> }
-    @if(recurrenceDialogOpen()){<div class="scrim recurrence-scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="cancelAppointmentRecurrence()"><section class="dialog recurrence-dialog" role="dialog" aria-modal="true" aria-labelledby="recurrence-title" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="cancelAppointmentRecurrence()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">APPUNTAMENTO RICORRENTE</p><h2 id="recurrence-title">Imposta la ricorrenza</h2><p class="subtitle">Scegli ogni quanto ripetere l’appuntamento e fino a quale data. Giorno e ora vengono mantenuti.</p><form (submit)="$event.preventDefault(); confirmAppointmentRecurrence()"><label>Giorno dell’appuntamento<input name="recurrenceStartDate" type="date" required [ngModel]="recurrenceDraft.date" (ngModelChange)="recurrenceDraft.date = $event" /></label><label>Ora<input name="recurrenceTime" type="time" required [ngModel]="recurrenceDraft.time" (ngModelChange)="recurrenceDraft.time = $event" /></label><label>Servizio<select name="recurrenceService" [(ngModel)]="recurrenceDraft.service"><option value="">Nessun servizio indicato</option>@if(recurrenceDraft.service && !settingsDraft.services.includes(recurrenceDraft.service)){<option [value]="recurrenceDraft.service">{{ recurrenceDraft.service }}</option>}@for(service of settingsDraft.services;track service){<option [value]="service">{{ service }}</option>}</select></label><p class="recurrence-weekday">Giorno della settimana: <strong>{{ appointmentWeekdayLabel(recurrenceDraft.date) }}</strong></p><label>Ripeti ogni<select name="recurrenceIntervalWeeks" [ngModel]="recurrenceDraft.intervalWeeks" (ngModelChange)="setRecurrenceIntervalWeeks($event)"><option value="1">1 settimana</option><option value="2">2 settimane</option><option value="3">3 settimane</option><option value="4">4 settimane</option></select></label><label>Ripeti fino al<input name="recurrenceUntilDate" type="date" required [min]="recurrenceMinimumEndDate()" [ngModel]="recurrenceDraft.untilDate" (ngModelChange)="recurrenceDraft.untilDate = $event" /></label><div class="dialog-actions"><button class="secondary" type="button" (click)="cancelAppointmentRecurrence()">Annulla</button><button class="primary" type="submit">Conferma ricorrenza</button></div></form></section></div>}
+    @if(recurrenceDialogOpen()){<div class="scrim recurrence-scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="cancelAppointmentRecurrence()"><section class="dialog recurrence-dialog" role="dialog" aria-modal="true" aria-labelledby="recurrence-title" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="cancelAppointmentRecurrence()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">APPUNTAMENTO RICORRENTE</p><h2 id="recurrence-title">Imposta la ricorrenza</h2><p class="subtitle">Scegli ogni quanto ripetere l’appuntamento e fino a quale data. Giorno e ora vengono mantenuti.</p><form (submit)="$event.preventDefault(); confirmAppointmentRecurrence()"><label>Giorno dell’appuntamento<input name="recurrenceStartDate" type="date" lang="it-IT" required [ngModel]="recurrenceDraft.date" (ngModelChange)="recurrenceDraft.date = $event" /></label><label>Ora<input name="recurrenceTime" type="time" lang="it-IT" required [ngModel]="recurrenceDraft.time" (ngModelChange)="recurrenceDraft.time = $event" /></label><label>Servizio<select name="recurrenceService" [(ngModel)]="recurrenceDraft.service"><option value="">Nessun servizio indicato</option>@if(recurrenceDraft.service && !settingsDraft.services.includes(recurrenceDraft.service)){<option [value]="recurrenceDraft.service">{{ recurrenceDraft.service }}</option>}@for(service of settingsDraft.services;track service){<option [value]="service">{{ service }}</option>}</select></label><p class="recurrence-weekday">Giorno della settimana: <strong>{{ appointmentWeekdayLabel(recurrenceDraft.date) }}</strong></p><label>Ripeti ogni<select name="recurrenceIntervalWeeks" [ngModel]="recurrenceDraft.intervalWeeks" (ngModelChange)="setRecurrenceIntervalWeeks($event)"><option value="1">1 settimana</option><option value="2">2 settimane</option><option value="3">3 settimane</option><option value="4">4 settimane</option></select></label><label>Ripeti fino al<input name="recurrenceUntilDate" type="date" required [min]="recurrenceMinimumEndDate()" [ngModel]="recurrenceDraft.untilDate" (ngModelChange)="recurrenceDraft.untilDate = $event" /></label><div class="dialog-actions"><button class="secondary" type="button" (click)="cancelAppointmentRecurrence()">Annulla</button><button class="primary" type="submit">Conferma ricorrenza</button></div></form></section></div>}
     @if(reminderEditorOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="reminderEditorOpen.set(false)"><section class="dialog reminder-dialog" role="dialog" aria-modal="true" aria-labelledby="reminder-editor-title" (click)="$event.stopPropagation()"><button class="close" type="button" (click)="reminderEditorOpen.set(false)" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 10.59 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">PROMEMORIA WHATSAPP</p><h2 id="reminder-editor-title">Crea il tuo messaggio</h2><p class="subtitle">Scrivi come parleresti alla cliente. Per aggiungere un dato, premi uno dei pulsanti qui sotto: verrà inserito nel punto in cui si trova il cursore.</p><label>Il tuo messaggio<textarea #reminderEditor name="reminder" rows="5" [(ngModel)]="settingsDraft.messageTemplates.reminder"></textarea></label><div class="placeholder-tools" aria-label="Dati da inserire nel messaggio"><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{nome}')">Nome cliente</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{data}')">Data appuntamento</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{ora}')">Ora</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{servizio}')">Servizio</button><button type="button" class="secondary" (click)="insertReminderToken(reminderEditor, '{salone}')">Nome salone</button></div><section class="reminder-preview" aria-live="polite"><h3>Anteprima di esempio</h3><p>{{ reminderPreview() }}</p></section><div class="dialog-actions"><button class="primary" type="button" (click)="reminderEditorOpen.set(false)">Fatto</button></div></section></div> }
     @if(employeeFormOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeEmployeeForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="employee-form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="employeeSaving()" (click)="closeEmployeeForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">PERSONALE</p><h2 id="employee-form-title">{{ editingEmployee() ? 'Modifica dipendente' : 'Aggiungi dipendente' }}</h2><form [attr.aria-busy]="employeeSaving()" [attr.inert]="employeeSaving() ? '' : null" (submit)="$event.preventDefault(); saveEmployee()"><label>Nome *<input name="employeeFirstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="employeeDraft.firstName" /></label><label>Cognome *<input name="employeeLastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="employeeDraft.lastName" /></label>@if(employeeFormError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ employeeFormError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="employeeSaving()" (click)="closeEmployeeForm()">Annulla</button><button class="primary" type="submit" [disabled]="employeeSaving()">{{ employeeSaving() ? 'Salvataggio…' : 'Salva dipendente' }}</button></div></form></section></div> }\n    <input #contactVCardInput type="file" accept=".vcf,.vcard,text/vcard,text/x-vcard" multiple hidden aria-label="Seleziona file di contatti vCard" (change)="readContactFiles($event)" />@if(contactImportOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeContactImport()"><section class="dialog contact-import-dialog" role="dialog" aria-modal="true" aria-labelledby="contact-import-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="contactImportSaving()" (click)="closeContactImport()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">RUBRICA CLIENTI</p><h2 id="contact-import-title">Importa contatti</h2><p class="subtitle">Da iPhone, in Contatti tieni premuta la lista da esportare e scegli Esporta. Salva la vCard sul dispositivo, poi selezionala qui. Puoi importare più contatti in una volta.</p><p class="contact-import-privacy">Il file viene letto sul dispositivo. Importiamo solo nome, cognome e telefono dei contatti selezionati; email, indirizzi, foto e consenso WhatsApp non vengono importati.</p><button class="secondary contact-import-select-file" type="button" [disabled]="contactImportSaving()" (click)="contactVCardInput.click()">Scegli file .vcf</button>@if(contactImportError()){<p class="form-error" role="alert">{{ contactImportError() }}</p>}@if(contactImports().length){<p class="contact-import-count" role="status">{{ selectedContactImportCount() }} selezionati · {{ contactImports().length }} nel file</p><div class="contact-import-list">@for(contact of contactImports();track contact.id){<label class="contact-import-row" [class.unavailable]="contact.status !== 'ready' && contact.status !== 'error'"><input type="checkbox" [checked]="contact.selected" [disabled]="contactImportSaving() || (contact.status !== 'ready' && contact.status !== 'error')" (change)="toggleContactImport(contact.id,$event)" /><span class="contact-import-details"><b>{{ (contact.firstName + ' ' + contact.lastName).trim() || 'Nome non disponibile' }}</b><small>{{ phoneForDisplay(contact.rawPhone || contact.phone) || 'Telefono non disponibile' }}</small><small class="contact-import-status">{{ contact.message }}</small></span></label>}</div>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="contactImportSaving()" (click)="closeContactImport()">Chiudi</button>@if(contactImports().length){<button class="primary" type="button" [disabled]="contactImportSaving() || !selectedContactImportCount()" (click)="saveContactImports()">{{ contactImportSaving() ? 'Importazione…' : 'Importa selezionati' }}</button>}</div></section></div> }
     @if(clientFormOpen()) { <div class="scrim" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()" (click)="closeClientForm()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="client-form-title" (click)="$event.stopPropagation()"><button class="close" [disabled]="clientSaving()" (click)="closeClientForm()" aria-label="Chiudi"><svg class="material-icon" data-icon="close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button><p class="eyebrow">RUBRICA CLIENTI</p><h2 id="client-form-title">{{ editingClient() ? 'Modifica cliente' : 'Aggiungi cliente' }}</h2><p class="subtitle">Inserisci i dati della cliente.</p><form [attr.aria-busy]="clientSaving()" [attr.inert]="clientSaving() ? '' : null" (submit)="$event.preventDefault(); saveClient()"><label>Nome *<input name="firstName" maxlength="100" required autocomplete="given-name" [(ngModel)]="clientDraft.firstName" /></label><label>Cognome *<input name="lastName" maxlength="100" required autocomplete="family-name" [(ngModel)]="clientDraft.lastName" /></label><label>Telefono *<input name="clientPhone" type="tel" maxlength="24" required autocomplete="tel" placeholder="333 1234567" [ngModel]="clientDraft.phone" (ngModelChange)="clientDraft.phone = phoneForDisplay($event)" /></label><label>Note<textarea name="clientNotes" rows="2" [(ngModel)]="clientDraft.notes"></textarea></label><label class="check"><input type="checkbox" name="clientRecurring" [checked]="clientDraft.recurrenceFrequency !== ''" (change)="setClientRecurrenceEnabled($event)" /><span>Cliente con prenotazione ricorrente</span></label>@if(clientDraft.recurrenceFrequency){<div class="two-fields client-recurrence-fields"><label>Frequenza<select name="clientRecurrenceFrequency" [value]="clientDraft.recurrenceFrequency" (change)="changeClientRecurrenceFrequency($event)"><option value="weekly">Ogni settimana</option><option value="monthly">Ogni mese</option></select></label><label>{{ clientDraft.recurrenceFrequency === 'weekly' ? 'Giorno della settimana' : 'Giorno del mese' }} *<select name="clientRecurrenceDay" required [ngModel]="clientDraft.recurrenceDay" (ngModelChange)="changeClientRecurrenceDay($event)"><option [ngValue]="null">Scegli un giorno</option>@if(clientDraft.recurrenceFrequency === 'weekly'){@for(day of recurrenceWeekdays; track day.value){<option [ngValue]="day.value">{{ day.label }}</option>}}@else{@for(day of recurrenceMonthDays; track day){<option [ngValue]="day">{{ day }}</option>}}</select></label></div>}<label class="check"><input type="checkbox" name="clientConsent" [(ngModel)]="clientDraft.whatsappConsent" /><span>Consenso WhatsApp registrato</span></label>@if(clientFormError()){<p class="form-error" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ clientFormError() }}</p>}<div class="dialog-actions"><button class="secondary" type="button" [disabled]="clientSaving()" (click)="closeClientForm()">Annulla</button><button class="primary" type="submit" [disabled]="clientSaving()">{{ clientSaving() ? 'Salvataggio…' : 'Salva cliente' }}</button></div></form></section></div> }
@@ -234,10 +234,14 @@ export class Dashboard {
   private readonly schedules = signal<DailyWorkSchedule[]>([]);
   protected readonly loadedShiftDate = signal('');
   protected readonly shiftState = signal<'loading' | 'ready' | 'missing' | 'error'>('loading');
+  private readonly formSchedules = signal<DailyWorkSchedule[]>([]);
+  protected readonly formLoadedShiftDate = signal('');
+  protected readonly formShiftState = signal<'loading' | 'ready' | 'missing' | 'error'>('loading');
   protected readonly shiftEditor = signal<ShiftEditor | null>(null);
   protected readonly shiftSaving = signal(false);
   protected readonly shiftError = signal('');
   private shiftRequest = 0;
+  private formShiftRequest = 0;
   protected readonly agendaColumns = computed<AgendaColumn[]>(() => {
     const appointments = this.todayAppointments();
     const employeeColumns = this.employees().map((employee) => {
@@ -304,7 +308,35 @@ export class Dashboard {
       this.shiftState.set(code === 'PGRST205' || code === '42P01' ? 'missing' : 'error');
     }
   }
-  protected refreshHours(): void { void this.fetchHours(this.formOpen() ? this.draft.date : this.selectedDate(), true); }
+  private async fetchFormHours(date: string, force = false): Promise<void> {
+    if (!force && this.formLoadedShiftDate() === date && this.formShiftState() !== 'error') return;
+    if (!force && this.loadedShiftDate() === date && ['ready', 'missing'].includes(this.shiftState())) {
+      ++this.formShiftRequest;
+      this.formLoadedShiftDate.set(date);
+      this.formSchedules.set(this.schedules());
+      this.formShiftState.set(this.shiftState());
+      return;
+    }
+    const request = ++this.formShiftRequest;
+    this.formLoadedShiftDate.set(date);
+    this.formSchedules.set([]);
+    this.formShiftState.set('loading');
+    if (!date) return;
+    try {
+      const schedules = await this.repo.listWorkSchedules(date);
+      if (request !== this.formShiftRequest) return;
+      this.formSchedules.set(schedules);
+      this.formShiftState.set('ready');
+    } catch (err) {
+      if (request !== this.formShiftRequest) return;
+      const code = (err as {code?: string} | null)?.code;
+      this.formShiftState.set(code === 'PGRST205' || code === '42P01' ? 'missing' : 'error');
+    }
+  }
+  protected refreshHours(): void {
+    if (this.formOpen()) void this.fetchFormHours(this.draft.date, true);
+    else void this.fetchHours(this.selectedDate(), true);
+  }
   protected selectDay(date: string): void {
     if (!date) return;
     this.selectedDate.set(date);
@@ -313,6 +345,20 @@ export class Dashboard {
   private availableTimes(date: string, employeeId: string | null, excludeId?: string): string[] {
     if (this.shiftState() !== 'ready' || this.loadedShiftDate() !== date) return [];
     return freeTimesForPerson(this.schedules(), this.appointments(), date, employeeId, excludeId);
+  }
+  private availableFormTimes(date: string, employeeId: string | null, excludeId?: string): string[] {
+    if (this.formScheduleState(date) !== 'ready') return [];
+    return freeTimesForPerson(this.formScheduleRows(date), this.appointments(), date, employeeId, excludeId);
+  }
+  private formScheduleState(date: string) {
+    if (this.formLoadedShiftDate() === date) return this.formShiftState();
+    if (this.loadedShiftDate() === date) return this.shiftState();
+    return this.formShiftState();
+  }
+  private formScheduleRows(date: string): DailyWorkSchedule[] {
+    if (this.formLoadedShiftDate() === date) return this.formSchedules();
+    if (this.loadedShiftDate() === date) return this.schedules();
+    return this.formSchedules();
   }
   private originalFormTime(): string | undefined {
     const prior = this.editingAppointment() ?? this.appointments().find(item => item.id === this.editingId());
@@ -326,10 +372,10 @@ export class Dashboard {
   protected formTimes(): string[] {
     const id = this.draft.employeeId;
     const times = id === null || this.activeEmployees().some(person => person.id === id)
-      ? this.availableTimes(this.draft.date, id, this.editingId() || undefined)
+      ? this.availableFormTimes(this.draft.date, id, this.editingId() || undefined)
       : [];
     const duration = appointmentDurationFromTimes(this.draft.time, this.draft.endTime) ?? DEFAULT_APPOINTMENT_DURATION_MINUTES;
-    const withinShift = times.filter(time => canScheduleAppointment(this.schedules(), this.draft.date, id, time, duration));
+    const withinShift = times.filter(time => canScheduleAppointment(this.formScheduleRows(this.draft.date), this.draft.date, id, time, duration));
     // Unchanged historical bookings remain editable if the shift was later removed or shortened.
     const original = this.originalFormTime();
     if (original && !withinShift.includes(original)) withinShift.push(original);
@@ -342,8 +388,8 @@ export class Dashboard {
     for (let duration = DEFAULT_APPOINTMENT_DURATION_MINUTES; duration <= MAX_APPOINTMENT_DURATION_MINUTES; duration += DEFAULT_APPOINTMENT_DURATION_MINUTES) {
       const value = addMinutesToTime(start, duration);
       if (!value) break;
-      const scheduleLoaded = this.shiftState() === 'ready' && this.loadedShiftDate() === this.draft.date;
-      if (scheduleLoaded && !canScheduleAppointment(this.schedules(), this.draft.date, this.draft.employeeId, start, duration)) continue;
+      const scheduleLoaded = this.formScheduleState(this.draft.date) === 'ready';
+      if (scheduleLoaded && !canScheduleAppointment(this.formScheduleRows(this.draft.date), this.draft.date, this.draft.employeeId, start, duration)) continue;
       options.push({ value, label: value === '00:00' && start !== '00:00' ? '24:00' : value });
     }
     const prior = this.editingAppointment();
@@ -362,7 +408,7 @@ export class Dashboard {
     this.draft.date = date;
     this.draft.time = '';
     this.draft.endTime = '';
-    void this.fetchHours(date);
+    void this.fetchFormHours(date);
   }
   protected changeDraftTime(time: string): void {
     this.draft.time = time;
@@ -447,7 +493,7 @@ export class Dashboard {
     this.notice.set('');
   }
 
-  protected openForm(): void { if (this.appointmentSaving()) return; this.editingId.set(''); this.editingAppointment.set(null); this.recurrenceEnabled.set(false); this.appointmentRecurrence.set(null); this.recurrenceDialogOpen.set(false); Object.assign(this.draft, this.emptyDraft()); this.draft.date = this.selectedDate(); void this.fetchHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
+  protected openForm(): void { if (this.appointmentSaving()) return; this.editingId.set(''); this.editingAppointment.set(null); this.recurrenceEnabled.set(false); this.appointmentRecurrence.set(null); this.recurrenceDialogOpen.set(false); Object.assign(this.draft, this.emptyDraft()); this.draft.date = this.selectedDate(); void this.fetchFormHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
   protected setAppointmentRecurrence(event: Event): void {
     const enabled = (event.target as HTMLSelectElement).value === 'yes';
     if (!enabled) {
@@ -507,7 +553,7 @@ export class Dashboard {
     this.recurrenceEnabled.set(true);
     this.recurrenceDialogOpen.set(false);
     this.formError.set('');
-    void this.fetchHours(date, true);
+    void this.fetchFormHours(date, true);
   }
   protected appointmentWeekdayLabel(date: string): string {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -780,7 +826,7 @@ export class Dashboard {
   protected toggleAppointment(id: string): void { this.collapsedAppointments.update((collapsed) => { const next = new Set(collapsed); if (next.has(id)) next.delete(id); else next.add(id); return next; }); }
   protected selectAgendaColumn(id: string): void { this.selectedAgendaColumnId.set(id); }
   protected closeForm(): void { if (this.appointmentSaving()) return; this.formOpen.set(false); this.editingAppointment.set(null); this.recurrenceEnabled.set(false); this.appointmentRecurrence.set(null); this.recurrenceDialogOpen.set(false); this.formError.set(''); void this.fetchHours(this.selectedDate()); }
-  protected edit(item: Appointment): void { this.recurrenceEnabled.set(false); this.appointmentRecurrence.set(null); this.recurrenceDialogOpen.set(false); this.editingId.set(item.id); this.editingAppointment.set(item); const parts = item.clientName.trim().split(/\s+/); const linkedClient = this.clients().find((client) => client.id === item.clientId); Object.assign(this.draft, this.emptyDraft(), {clientId:item.clientId,clientName:item.clientName,firstName:parts.shift()||'',lastName:parts.join(' ')||parts[0]||'',phone:phoneForDisplay(item.phone),date:item.date,time:item.time,endTime:addMinutesToTime(item.time, appointmentDurationMinutes(item.durationMinutes)),service:item.service,notes:item.notes,reminderConsent:item.reminderConsent,addToContacts:Boolean(linkedClient),employeeId:item.employeeId??(item.employeeName&&item.employeeName!=='Admin'?LEGACY_EMPLOYEE_ASSIGNMENT:null)}); void this.fetchHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
+  protected edit(item: Appointment): void { this.recurrenceEnabled.set(false); this.appointmentRecurrence.set(null); this.recurrenceDialogOpen.set(false); this.editingId.set(item.id); this.editingAppointment.set(item); const parts = item.clientName.trim().split(/\s+/); const linkedClient = this.clients().find((client) => client.id === item.clientId); Object.assign(this.draft, this.emptyDraft(), {clientId:item.clientId,clientName:item.clientName,firstName:parts.shift()||'',lastName:parts.join(' ')||parts[0]||'',phone:phoneForDisplay(item.phone),date:item.date,time:item.time,endTime:addMinutesToTime(item.time, appointmentDurationMinutes(item.durationMinutes)),service:item.service,notes:item.notes,reminderConsent:item.reminderConsent,addToContacts:Boolean(linkedClient),employeeId:item.employeeId??(item.employeeName&&item.employeeName!=='Admin'?LEGACY_EMPLOYEE_ASSIGNMENT:null)}); void this.fetchFormHours(this.draft.date); this.formError.set(''); this.formOpen.set(true); }
   protected startAppointment(client: Client): void { this.openForm(); this.selectAppointmentClient(client.id); this.navigateTo('agenda'); }
   protected editClient(client: Client): void {
     if (this.clientSaving()) return;
@@ -915,7 +961,7 @@ export class Dashboard {
     const status = prior?.status ?? 'confirmed';
 
     if (status === 'confirmed') {
-      if (!sameBooking && this.shiftState() !== 'missing' && !this.formTimes().includes(this.draft.time)) {
+      if (!sameBooking && this.formScheduleState(this.draft.date) !== 'missing' && !this.formTimes().includes(this.draft.time)) {
         this.formError.set('Questa fascia non è disponibile per la persona selezionata o non copre l’intera durata. Scegli un altro orario.');
         return;
       }
@@ -1004,8 +1050,8 @@ export class Dashboard {
         seriesEntries = preparedSeries.entries;
         seriesSchedules = preparedSeries.schedulesToSave;
       }
-      if (!seriesEntries && !sameBooking && status === 'confirmed' && !legacyEmployeeName && this.shiftState() === 'ready' &&
-        !this.schedules().some(row => row.date === appointment.date && row.employeeId === appointment.employeeId)) {
+      if (!seriesEntries && !sameBooking && status === 'confirmed' && !legacyEmployeeName && this.formScheduleState(appointment.date) === 'ready' &&
+        !this.formScheduleRows(appointment.date).some(row => row.date === appointment.date && row.employeeId === appointment.employeeId)) {
         saveStage = 'schedule';
         const defaultSchedule: DailyWorkSchedule = {
           date: appointment.date,
@@ -1013,7 +1059,7 @@ export class Dashboard {
           slots: [...DEFAULT_WORK_SLOTS],
         };
         await this.repo.saveWorkSchedule(defaultSchedule);
-        this.schedules.update(rows => [...rows, defaultSchedule]);
+        this.formSchedules.update(rows => [...rows, defaultSchedule]);
       }
       if (isNewClient && this.draft.addToContacts) {
         saveStage = 'client';
@@ -1028,7 +1074,7 @@ export class Dashboard {
         if (seriesSchedules.length) {
           saveStage = 'schedule';
           for (const schedule of seriesSchedules) await this.repo.saveWorkSchedule(schedule);
-          this.schedules.update(rows => [...rows.filter(row => !seriesSchedules.some(saved =>
+          this.formSchedules.update(rows => [...rows.filter(row => !seriesSchedules.some(saved =>
             saved.date === row.date && saved.employeeId === row.employeeId)), ...seriesSchedules]);
           saveStage = 'appointment';
         }
@@ -1059,7 +1105,7 @@ export class Dashboard {
         try {
           const refreshed = await this.repo.listAppointments();
           this.appointments.set(refreshed);
-          await this.fetchHours(this.draft.date, true);
+          await this.fetchFormHours(this.draft.date, true);
           refreshedOverlaps = findAppointmentOverlaps(refreshed, {
             date: this.draft.date,
             time: this.draft.time,
@@ -1087,11 +1133,11 @@ export class Dashboard {
         }
         this.formError.set(databaseConstraintMessage(err, 'client'));
       } else if (clientSaved) {
-        if (saveStage === 'appointment') await this.fetchHours(this.draft.date, true);
+        if (saveStage === 'appointment') await this.fetchFormHours(this.draft.date, true);
         this.formError.set(`La cliente è già in rubrica e non verrà duplicata. ${databaseConstraintMessage(err, saveStage)}`);
       } else {
         if (saveStage === 'appointment' && ['23505', '23514', '23P01'].includes((err as { code?: string } | null)?.code ?? '')) {
-          await this.fetchHours(this.draft.date, true);
+          await this.fetchFormHours(this.draft.date, true);
         }
         this.formError.set(databaseConstraintMessage(err, saveStage));
       }
@@ -1119,7 +1165,7 @@ export class Dashboard {
     this.appointments.set(existing);
     const schedulesToSave: DailyWorkSchedule[] = [];
 
-    let scheduleFeatureAvailable = this.shiftState() !== 'missing';
+    let scheduleFeatureAvailable = this.formScheduleState(initial.date) !== 'missing';
     let scheduleRowsRead = 0;
     if (initial.status === 'confirmed') {
       for (const appointment of appointments) {
@@ -1132,7 +1178,7 @@ export class Dashboard {
             const code = (error as { code?: string } | null)?.code;
             if ((code === 'PGRST205' || code === '42P01') && scheduleRowsRead === 0) {
               scheduleFeatureAvailable = false;
-              this.shiftState.set('missing');
+              this.formShiftState.set('missing');
             } else {
               throw error;
             }

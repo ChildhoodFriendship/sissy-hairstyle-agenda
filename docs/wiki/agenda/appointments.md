@@ -14,6 +14,8 @@ source:
   references:
     - part: component
       path: src/app/components/dashboard/dashboard.ts
+    - part: view
+      path: src/index.html
     - part: component
       path: src/app/components/confirmation-dialog/confirmation-dialog.ts
     - part: resource
@@ -63,6 +65,8 @@ This section describes appointment records shown for a selected date in the dash
 - Shows appointments for the selected date in time order, grouped into one column for Sissy and one for each registered employee. Columns show appointment counts and remain visible when empty; historical assignments without a current employee record remain visible in a separate historical column. On viewports up to 900 px, the all-people agenda scrolls horizontally with one employee column centered at each snap point and neighboring columns partially visible; single-person view centers the same column. A person selector chooses one agenda or restores all agendas. Employee names remain horizontal. Directional image buttons move to the previous or next calendar day, and the **Oggi** control returns to today.
 - Shows each appointment expanded by default. Its keyboard-accessible disclosure control collapses or reopens only that card: time, client name, a service preview, and any historical status remain visible, while phone, notes, and the message/edit/delete actions collapse with a brief motion and remain inert and hidden from assistive technology. When expanded, service and phone are arranged on separate lines and the mobile action buttons remain together in one non-wrapping row. This is temporary frontend state and does not change appointment data.
 - Manages appointments through a form with required client first name, last name, phone, date, and time. Service, notes, client link, reminder consent, and assignee are also available.
+- Keeps the selected agenda date and the appointment form date independent. Changing the form date loads that date's schedule and time choices without replacing the agenda's selected date, appointment summary, appointments, or availability.
+- Formats rendered calendar dates with the Italian `it-IT` locale and appointment times as 24-hour `HH:mm` ranges. The document and native date/time controls declare `it-IT`; the browser or device may still determine the native picker's exact visual presentation.
 - For new appointments, **Rendi ricorrente** opens a setup form prefilled from the appointment form with initial date, start time, and service; these values can be changed. The interval is 1, 2, 3, or 4 weeks, the weekday and start time stay fixed, and the expiry date is inclusive. The dashboard generates a separate confirmed appointment for every date, then preflights every occurrence for full-duration schedule coverage, salon-wide start-time capacity, and same-person overlaps. If the schedule relation is missing, recurrence validation uses the documented default schedule slots (08:30–20:00) rather than skipping the schedule check; it does not try to persist default schedule rows without the table. Any invalid occurrence blocks the whole series. If overlaps exist, one confirmation lists the conflicts across the series and the exact acknowledged snapshots are attached to their corresponding rows. Supabase receives one multi-row insert statement, so a database rejection does not leave only part of the appointment series. The appointments are materialized as individual rows; there is no separate series record or series-wide edit/delete action.
 - The active dashboard does not store appointment records in LocalStorage or fall back to browser persistence when Supabase is unavailable; repository reads and writes require the Supabase client. Legacy appointment/client LocalStorage keys are not loaded by the active repository.
 - Opens the appointment form dialog at the top of the viewport and centers its close icon in a fixed 44 × 44 px button.
@@ -107,7 +111,7 @@ L’agenda mostra gli appuntamenti della data selezionata, divisi per Sissy e pe
 5. Se vuoi una serie, seleziona **Rendi ricorrente**. Nella finestra puoi correggere data iniziale, ora e servizio, scegliere di ripetere ogni 1, 2, 3 o 4 settimane e impostare la data di scadenza. La scadenza è inclusiva; gli appuntamenti mantengono lo stesso giorno della settimana e la stessa ora.
 6. Scegli **Salva appuntamento**. Durante una modifica, scegli **Salva modifiche**.
 
-Inserisci un numero italiano senza prefisso: l’app aggiunge `+39` e rifiuta prefissi internazionali diversi. Data e ora sono selezionate con i controlli disponibili nel modulo.
+Inserisci un numero italiano senza prefisso: l’app aggiunge `+39` e rifiuta prefissi internazionali diversi. Le date mostrate dall’app sono in italiano (per esempio, sabato 5 dicembre 2026) e gli orari usano il formato a 24 ore (09:00). I controlli nativi di data e ora ricevono la lingua `it-IT`; il loro aspetto preciso può variare in base al browser e al dispositivo.
 
 Quando la gestione dei turni è disponibile, **Modifica turno** permette di impostare una o più fasce per la persona e la data selezionate. Per una pausa crea due fasce; per un giorno di riposo non inserirne. In **Orari liberi**, scegli una mezz’ora per aprire il modulo con data, ora e persona già selezionate. In assenza di turni personalizzati l’app usa la disponibilità predefinita; un turno salvato o un giorno di riposo la sostituisce.
 

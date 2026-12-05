@@ -88,7 +88,7 @@ L’agenda mostra gli appuntamenti della data selezionata, divisi per Sissy e pe
 5. Se vuoi una serie, seleziona **Rendi ricorrente**. Nella finestra puoi correggere data iniziale, ora e servizio, scegliere di ripetere ogni 1, 2, 3 o 4 settimane e impostare la data di scadenza. La scadenza è inclusiva; gli appuntamenti mantengono lo stesso giorno della settimana e la stessa ora.
 6. Scegli **Salva appuntamento**. Durante una modifica, scegli **Salva modifiche**.
 
-Inserisci un numero italiano senza prefisso: l’app aggiunge `+39` e rifiuta prefissi internazionali diversi. Data e ora sono selezionate con i controlli disponibili nel modulo.
+Inserisci un numero italiano senza prefisso: l’app aggiunge `+39` e rifiuta prefissi internazionali diversi. Le date mostrate dall’app sono in italiano (per esempio, sabato 5 dicembre 2026) e gli orari usano il formato a 24 ore (09:00). I controlli nativi di data e ora ricevono la lingua `it-IT`; il loro aspetto preciso può variare in base al browser e al dispositivo.
 
 Quando la gestione dei turni è disponibile, **Modifica turno** permette di impostare una o più fasce per la persona e la data selezionate. Per una pausa crea due fasce; per un giorno di riposo non inserirne. In **Orari liberi**, scegli una mezz’ora per aprire il modulo con data, ora e persona già selezionate. In assenza di turni personalizzati l’app usa la disponibilità predefinita; un turno salvato o un giorno di riposo la sostituisce.
 

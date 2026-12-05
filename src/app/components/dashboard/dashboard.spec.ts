@@ -190,6 +190,47 @@ describe('Dashboard', () => {
     expect(fixture.nativeElement.querySelector('.sidebar .logout img')?.getAttribute('src')).toBe('/assets/logout.svg');
   });
 
+  it('renders agenda dates and times in Italian format and marks native pickers for Italy', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const state = fixture.componentInstance as unknown as {
+      selectedDate: { set(value: string): void };
+      appointments: { set(values: Appointment[]): void };
+      load(): Promise<void>;
+      openForm(): void;
+    };
+    await state.load();
+    const date = '2026-12-05';
+    state.selectedDate.set(date);
+    state.appointments.set([{
+      id: 'italian-format', clientId: '', clientName: 'Cliente', phone: '', date, time: '09:00',
+      durationMinutes: 30, service: '', notes: '', status: 'confirmed', reminderConsent: false,
+      createdAt: date, employeeId: null, employeeName: 'Admin',
+    }]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement.querySelector('.agenda-card h2') as HTMLElement).textContent?.trim())
+      .toBe('sabato 5 dicembre 2026');
+    expect((fixture.nativeElement.querySelector('.appointment-time') as HTMLElement).textContent?.trim())
+      .toBe('09:00–09:30');
+
+    state.openForm();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const recurrence = fixture.nativeElement.querySelector('select[name="appointmentRecurrence"]') as HTMLSelectElement;
+    recurrence.value = 'yes';
+    recurrence.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dateAndTimeInputs = [...fixture.nativeElement.querySelectorAll('input[type="date"], input[type="time"]')] as HTMLInputElement[];
+    const explicitlyLocalizedInputs = dateAndTimeInputs.filter(input => input.hasAttribute('lang'));
+    expect(dateAndTimeInputs.length).toBeGreaterThanOrEqual(6);
+    expect(explicitlyLocalizedInputs.length).toBeGreaterThanOrEqual(5);
+    expect(explicitlyLocalizedInputs.every(input => input.getAttribute('lang') === 'it-IT')).toBe(true);
+  });
+
   it('requires confirmation before temporarily unlocking the salon name', async () => {
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();
@@ -649,6 +690,53 @@ describe('Dashboard', () => {
     slot.click(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeTruthy();
     expect(state.draft).toMatchObject({ date, employeeId: 'employee-1', time: '10:00' });
+  });
+
+  it('keeps the selected agenda and its availability unchanged while changing the appointment date', async () => {
+    let agendaDate = '';
+    readShifts = async date => {
+      agendaDate ||= date;
+      return [{ date, employeeId: null, slots: [date === agendaDate ? 20 : 22] }];
+    };
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const state = fixture.componentInstance as unknown as {
+      selectedDate(): string;
+      appointments: { set(values: Appointment[]): void };
+      load(): Promise<void>;
+      openForm(): void;
+      changeDraftDate(date: string): void;
+      formTimes(): string[];
+    };
+    await state.load();
+    const date = state.selectedDate();
+    state.appointments.set([
+      { id: 'agenda-1', clientId: '', clientName: 'Cliente uno', phone: '', date, time: '09:00', service: '', notes: '', status: 'confirmed', reminderConsent: false, createdAt: date, employeeId: null, employeeName: 'Admin' },
+      { id: 'agenda-2', clientId: '', clientName: 'Cliente due', phone: '', date, time: '09:30', service: '', notes: '', status: 'confirmed', reminderConsent: false, createdAt: date, employeeId: null, employeeName: 'Admin' },
+    ]);
+    fixture.detectChanges();
+    const heading = (fixture.nativeElement.querySelector('.agenda-card h2') as HTMLElement).textContent?.trim();
+    const total = (fixture.nativeElement.querySelector('.agenda-total') as HTMLElement).textContent?.trim();
+    const agendaSlots = [...fixture.nativeElement.querySelectorAll('.free-slot')]
+      .map((button: HTMLButtonElement) => button.textContent?.trim());
+    expect(agendaSlots).toContain('10:00');
+
+    state.openForm();
+    await fixture.whenStable();
+    state.changeDraftDate('2030-12-06');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(state.selectedDate()).toBe(date);
+    expect((fixture.nativeElement.querySelector('input[aria-label="Data agenda"]') as HTMLInputElement).value).toBe(date);
+    expect((fixture.nativeElement.querySelector('.agenda-card h2') as HTMLElement).textContent?.trim()).toBe(heading);
+    expect((fixture.nativeElement.querySelector('.agenda-total') as HTMLElement).textContent?.trim()).toBe(total);
+    expect([...fixture.nativeElement.querySelectorAll('.appointment h4')]
+      .map((name: HTMLElement) => name.textContent?.trim())).toEqual(['Cliente uno', 'Cliente due']);
+    expect([...fixture.nativeElement.querySelectorAll('.free-slot')]
+      .map((button: HTMLButtonElement) => button.textContent?.trim())).toEqual(agendaSlots);
+    expect(state.formTimes()).toContain('11:00');
   });
 
   it('opens in the dark theme and persists a light-theme choice', async () => {
