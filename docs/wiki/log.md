@@ -10,6 +10,15 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-12-07 — desktop sidebar spacing
+
+- Added 8 px of separation between the sidebar brand and navigation on desktop widths; the mobile bottom navigation is unchanged. The production build and focused agenda-render test passed.
+
+### 2026-12-07 — calendar arrow alignment
+
+- Centered the previous-day arrow glyph within its SVG viewBox; button size and date-navigation behavior are unchanged.
+- The production build passed, and the focused `shows the daily agenda by default` test passed (1/1). The SVG arrow path bounds are centered in its 24 × 24 viewBox; the full suite was not rerun. Wiki validation remains blocked by the unrelated missing migration reference in `docs/wiki/agenda/clients.md`.
+
 ### 2026-12-07 — agenda time-slot contrast
 
 - Corrected the foreground color of every available-time button to use the theme accent against the soft accent surface; hover now uses the contrasting accent ink. The measured text contrast is 6.74:1 in light mode and 5.91:1 in dark mode, with hover contrast of 7.81:1 and 7.22:1 respectively. Overlap labels remain above 6:1 in both themes.

@@ -132,6 +132,7 @@
 .workspace.dark .side-label { color: var(--sissy-dark-nav-muted); }
 
 .sidebar nav { display: grid; gap: 4px; }
+@media (min-width: 901px) { .sidebar nav { margin-top: 8px; } }
 .sidebar nav button {
   display: flex;
   width: 100%;
