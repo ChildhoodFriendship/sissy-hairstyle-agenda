@@ -10,6 +10,15 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-12-07 — previous-day arrow optical centering
+
+- Shifted the previous-day SVG's filled path 0.4 viewBox units left to align its visual centroid with the icon center; button geometry, the next-day arrow, and date navigation are unchanged.
+- The production build passed, and the focused `shows the daily agenda by default` test passed (1/1). Browser rendering was not verified.
+
+### 2026-12-07 — mobile app-shell scrolling
+
+- On mobile, made the dashboard a viewport-height shell with an independently scrollable main area and the bottom navigation in normal layout flow. Long client lists no longer extend the document or sit beneath a fixed navigation overlay.
+
 ### 2026-12-07 — desktop sidebar spacing
 
 - Added 8 px of separation between the sidebar brand and navigation on desktop widths; the mobile bottom navigation is unchanged. The production build and focused agenda-render test passed.

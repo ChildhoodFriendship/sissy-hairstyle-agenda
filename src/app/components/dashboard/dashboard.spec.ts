@@ -190,6 +190,16 @@ describe('Dashboard', () => {
     expect(fixture.nativeElement.querySelector('.sidebar .logout img')?.getAttribute('src')).toBe('/assets/logout.svg');
   });
 
+  it('makes the main content scroll region keyboard focusable', async () => {
+    const fixture = TestBed.createComponent(Dashboard);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const main = fixture.nativeElement.querySelector('main.main') as HTMLElement;
+    expect(main.getAttribute('tabindex')).toBe('0');
+  });
+
   it('renders agenda dates and times in Italian format and marks native pickers for Italy', async () => {
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();

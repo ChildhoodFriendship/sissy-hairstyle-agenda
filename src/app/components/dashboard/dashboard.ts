@@ -43,7 +43,7 @@ type RecurrenceOverlap = { appointment: Appointment; overlaps: Appointment[] };
         </nav>
         <div class="sidebar-bottom"><button class="logout" (click)="logout()"><span>Esci</span><img [class.inverted]="darkMode()" src="/assets/logout.svg" alt="" aria-hidden="true" /></button></div>
       </aside>
-      <main class="main">
+      <main class="main" tabindex="0">
         <header class="topbar"><div class="desktop-brand">{{ copy.appName }}</div><div class="mobile-brand"><span class="brand-mark">S</span><span>{{ copy.appName }}</span></div><button class="theme-toggle" type="button" [attr.aria-pressed]="darkMode()" (click)="toggleTheme()">{{ darkMode() ? 'Tema chiaro' : 'Tema scuro' }}</button><button class="mobile-logout" (click)="logout()">Esci</button></header>
         @if (storageWarning()) { <div class="notice warning" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="alert">{{ copy.common.legacyStorageWarning }}</div> }
         @if (notice()) { <div class="toast" animate.enter="ui-fade-in" animate.leave="ui-fade-out" role="status" aria-live="polite"><span>{{ notice() }}</span><button type="button" aria-label="Chiudi notifica" (click)="dismissNotice()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div> }
