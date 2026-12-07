@@ -36,6 +36,8 @@ source:
       path: supabase/functions/login-with-username/index.ts
     - part: component
       path: src/app/components/login/forgot-password.ts
+    - part: stylesheet
+      path: src/app/components/login/forgot-password.css
     - part: test
       path: src/app/api/auth.service.spec.ts
     - part: test

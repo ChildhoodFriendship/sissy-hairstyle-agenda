@@ -11,7 +11,7 @@ import { initialDarkMode, saveThemePreference, syncThemeColor } from '../../libr
   template: `
     <main class="login-layout" animate.enter="ui-fade-in" animate.leave="ui-fade-out" [class.dark]="darkMode()">
       <section class="login-story" aria-labelledby="login-title">
-        <div class="story-top"><span class="brand-mark" aria-hidden="true">S</span><span class="demo-pill">{{ copy.common.demoTag }}</span><button class="theme-toggle" type="button" (click)="toggleTheme()">{{ darkMode() ? '☀ Tema chiaro' : '☾ Tema scuro' }}</button></div>
+        <div class="story-top"><span class="brand-mark" aria-hidden="true">S</span><button class="theme-toggle" type="button" [attr.aria-pressed]="darkMode()" aria-label="Cambia tema" (click)="toggleTheme()">{{ darkMode() ? 'Tema chiaro' : 'Tema scuro' }}</button></div>
         <div class="story-copy">
           <h1 id="login-title">{{ copy.login.title }}</h1>
           <p class="story-description">{{ copy.login.description }}</p>
@@ -182,6 +182,7 @@ import { initialDarkMode, saveThemePreference, syncThemeColor } from '../../libr
       .demo-hint:not(p) { display: grid; min-height: 44px; place-items: center; padding: 8px 12px; }
     }
   `,
+  styleUrl: './login.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Login {

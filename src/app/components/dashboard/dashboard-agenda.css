@@ -1,0 +1,172 @@
+.workspace.dark .toast {
+  border-color: #294535;
+  background: #1C2D22;
+  color: #B5D4BD;
+}
+.workspace.dark .notice.warning {
+  border-color: var(--sissy-dark-warning-line);
+  background: var(--sissy-dark-warning-soft);
+  color: var(--sissy-dark-warning);
+}
+.toast button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  line-height: 0;
+}
+.toast button svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; }
+.toast button:hover { background: rgb(0 0 0 / 6%); }
+.toast.ui-fade-in { animation: toast-enter 210ms var(--sissy-ease) both; }
+.toast.ui-fade-out { animation: toast-leave 140ms var(--sissy-ease) both; }
+@keyframes toast-enter { from { opacity: 0; transform: translate(-50%, -5px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes toast-leave { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -3px); } }
+
+.agenda-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.card-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 21px;
+  border-bottom: 1px solid var(--line);
+}
+.card-title > div { min-width: 0; }
+.card-title h2 { margin: 0; font: 400 23px/1.12 var(--sissy-font-editorial); letter-spacing: -.03em; }
+.date-heading { display: grid; gap: 6px; }
+.date-heading-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.date-state { padding: 3px 7px; border-radius: 3px; background: var(--accent); color: var(--accent-ink); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.agenda-total { margin: 0; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.count-pill,
+.consent-pill {
+  display: inline-flex;
+  min-height: 25px;
+  align-items: center;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.agenda-view-controls { display: flex; min-height: 54px; align-items: center; flex-wrap: wrap; gap: 9px; padding: 9px 18px; border-bottom: 1px solid var(--line); }
+.agenda-view-toggle[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.agenda-single-selector { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.agenda-single-selector select,
+.agenda-mobile-view select {
+  min-width: 150px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.agenda-mobile-view { display: none; }
+.agenda-scroll-hint { display: none; margin-left: auto; color: var(--muted); font-size: 10px; }
+.muted { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.agenda-card > .muted,
+.agenda-card > [role="alert"] { margin: 12px 20px; }
+.text-button {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 550;
+}
+.text-button:hover:not(:disabled) { background: var(--surface-muted); color: var(--ink); }
+
+.appointment-list {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(var(--agenda-column-count, 1), minmax(230px, 1fr));
+  gap: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.employee-agenda-column { min-width: 0; padding: 17px 15px 18px; border-right: 1px solid var(--line); }
+.employee-agenda-column:last-child { border-right: 0; }
+.employee-agenda-heading { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 11px; padding-bottom: 9px; }
+.employee-agenda-heading.has-appointments { border-bottom: 1px solid var(--line); }
+.employee-agenda-heading h3 { min-width: 0; margin: 0; overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.employee-agenda-count { color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.employee-appointments { display: grid; align-content: start; gap: 0; }
+.employee-agenda-empty { margin: 0; padding: 12px 0; color: var(--muted); font-size: 10px; }
+.appointment {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 12px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.appointment:first-child { border-top: 1px solid var(--line); }
+.appointment.featured { padding-left: 10px; border-left: 2px solid var(--accent); }
+.appointment-summary { display: grid; min-width: 0; grid-template-columns: 58px minmax(0, 1fr) 38px; align-items: center; gap: 8px; }
+.appointment-time { color: var(--secondary); font: 550 11px/1.4 var(--sissy-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.appointment-top { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 6px; }
+.appointment-top h4 { min-width: 0; margin: 0; overflow: hidden; font-size: 11px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+.appointment-preview { display: none; }
+.appointment-toggle {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.appointment-toggle:hover { border-color: var(--secondary); background: var(--secondary-soft); color: var(--ink); }
+.appointment-chevron { display: block; width: 17px; height: 17px; fill: currentColor; transition: transform var(--sissy-motion-standard) var(--sissy-ease); }
+.appointment-toggle[aria-expanded="false"] .appointment-chevron { transform: rotate(180deg); }
+.appointment-details { display: grid; min-width: 0; grid-template-rows: 1fr 1fr; gap: 7px; opacity: 1; transition: grid-template-rows var(--sissy-motion-standard) var(--sissy-ease), gap var(--sissy-motion-standard) var(--sissy-ease), opacity var(--sissy-motion-fast) ease; }
+.appointment-details > * { min-height: 0; overflow: hidden; }
+.appointment-details.is-collapsed { grid-template-rows: 0fr 0fr; gap: 0; opacity: 0; pointer-events: none; }
+.appointment-body { min-width: 0; padding-left: 66px; }
+.appointment-description { display: grid; min-width: 0; gap: 3px; }
+.appointment-body p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.appointment-body .appointment-service { color: var(--ink); font-weight: 540; }
+.appointment-body .appointment-phone { font-variant-numeric: tabular-nums; }
+.appointment-body small { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.appointment-actions { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 4px; padding-left: 66px; }
+.appointment-actions button { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.appointment-actions button:hover:not(:disabled) { border-color: var(--line); background: var(--surface-muted); color: var(--ink); }
+.appointment-actions .whatsapp { color: var(--success); }
+.appointment-actions .whatsapp:disabled { opacity: .45; cursor: not-allowed; }
+.appointment-actions .whatsapp img,
+.appointment-actions .edit-appointment img,
+.appointment-actions .delete-appointment img { width: 17px; height: 17px; }
+.appointment-actions .delete-appointment:hover:not(:disabled) { color: var(--danger); }
+.status { display: inline-flex; min-height: 21px; align-items: center; gap: 5px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 8px; font-weight: 650; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; }
+.status::before { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: currentColor; content: ""; }
+.status.cancelled { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); color: var(--danger); }
+.status.completed { border-color: color-mix(in srgb, var(--success) 32%, var(--line)); color: var(--success); }
+.appointment.cancelled .appointment-body { opacity: .7; }

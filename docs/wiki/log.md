@@ -10,6 +10,29 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-12-07 — agenda time-slot contrast
+
+- Corrected the foreground color of every available-time button to use the theme accent against the soft accent surface; hover now uses the contrasting accent ink. The measured text contrast is 6.74:1 in light mode and 5.91:1 in dark mode, with hover contrast of 7.81:1 and 7.22:1 respectively. Overlap labels remain above 6:1 in both themes.
+- The button size, schedule behavior, and overlap behavior are unchanged.
+- The production build passed. The focused dashboard test remains inconsistent with the documented overlap behavior: it expects a same-person overlapping slot to be absent, while the app intentionally keeps it selectable and marks the overlap. Wiki validation is still blocked by the missing migration reference in `docs/wiki/agenda/clients.md`.
+
+### 2026-12-07 — original palette restored
+
+- Restored the original warm-neutral and burgundy/rose palette from the checksum-verified snapshot while retaining the current layouts, spacing, typography, and interaction styling. Updated navigation, warning, toast, overlay, login/recovery borders, browser theme metadata, and the PWA manifest to use the original palette.
+- Updated the product design constraint and theme wiki to keep the restored palette as the visual baseline. `npm run build` passed, and the focused `ForgotPassword` test passed (1/1); the full test suite was not rerun.
+
+### 2026-12-07 — password-recovery visual alignment
+
+- Reworked the recovery page into the same indigo/paper editorial split composition as login and moved its styles into `src/app/components/login/forgot-password.css`. The password-reset request, generic confirmation, route, and Supabase behavior are unchanged.
+- Clarified appointment-dialog consent and recurrence checkboxes as full-border, padded rows with at least a 44px touch target; no form behavior changed.
+- Production build and the focused `ForgotPassword` test passed. Manual browser previews at 390×844, 764×429, and 1024×768 showed the recovery action within the visible viewport and no horizontal overflow. Live Auth/email delivery was not verified.
+
+### 2026-12-06 — dashboard visual direction activation and verification
+
+- Activated the dashboard's consolidated visual system through four ordered component stylesheets (`dashboard.css`, `dashboard-agenda.css`, `dashboard-directory.css`, and `dashboard-overlays.css`) and documented its indigo/paper/lime direction. Updated the document title, Italian no-JavaScript message, browser theme colors, and PWA manifest colors/name/description; kept the existing `noindex` behavior.
+- The four dashboard stylesheets retain the original rule order, with 44px toast/dialog controls and full-border warning treatment. Production build passes without component-style budget warnings; the test suite reports 160/168 passing and 8 failures in schedule capacity, archived-assignee saves, current dashboard copy/state, and appointment validation assertions. Browser rendering and provider/deployment state were not checked.
+- `npm run validate-wiki` still reports one unresolved source reference in `docs/wiki/agenda/clients.md` to the absent `supabase/migrations/20261205130725_clients_optional_surname.sql`; no migration was created or applied.
+
 ### 2026-11-30 — removed local appointment/client persistence
 
 - Removed the standalone `LocalStorageRepository` implementation for appointments, clients, backups, and demo records; `SupabaseAgendaRepository` no longer inherits browser-data persistence methods and has no local fallback for those records.

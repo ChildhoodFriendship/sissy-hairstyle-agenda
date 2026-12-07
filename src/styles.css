@@ -10,10 +10,23 @@
   --sissy-font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --sissy-font-editorial: "Iowan Old Style", "Baskerville", "Palatino Linotype", Georgia, serif;
   --sissy-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --sissy-ease: cubic-bezier(.2, .75, .25, 1);
-  --sissy-motion-fast: 150ms;
-  --sissy-motion-standard: 230ms;
-  --sissy-enter-offset: 7px;
+  --sissy-ease: cubic-bezier(.23, 1, .32, 1);
+  --sissy-motion-fast: 140ms;
+  --sissy-motion-standard: 210ms;
+  --sissy-enter-offset: 4px;
+  --sissy-space-1: 4px;
+  --sissy-space-2: 8px;
+  --sissy-space-3: 12px;
+  --sissy-space-4: 16px;
+  --sissy-space-5: 24px;
+  --sissy-space-6: 32px;
+  --sissy-space-7: 48px;
+  --sissy-radius-control: 5px;
+  --sissy-radius-surface: 9px;
+  --sissy-radius-dialog: 11px;
+  --sissy-radius-pill: 999px;
+  --sissy-shadow-toast: 0 14px 36px rgb(0 0 0 / 14%);
+  --sissy-shadow-dialog: 0 24px 70px rgb(0 0 0 / 30%);
 
   --sissy-dark-page: #111210;
   --sissy-dark-sidebar: #151613;
@@ -30,7 +43,16 @@
   --sissy-dark-secondary-hover: #E5A8B0;
   --sissy-dark-secondary-soft: #38292D;
   --sissy-dark-success: #B8D3BC;
+  --sissy-dark-success-soft: #20372A;
+  --sissy-dark-success-line: #294535;
   --sissy-dark-danger: #E2A8A7;
+  --sissy-dark-warning: #E1CE9A;
+  --sissy-dark-warning-soft: #302918;
+  --sissy-dark-warning-line: #4A3E24;
+  --sissy-dark-focus: #D899A3;
+  --sissy-dark-nav-text: #F4F0E8;
+  --sissy-dark-nav-muted: #B7B1A5;
+  --sissy-dark-nav-active: #38292D;
 
   --sissy-light-page: #F3F0EA;
   --sissy-light-sidebar: #F8F6F1;
@@ -47,7 +69,16 @@
   --sissy-light-secondary-hover: #6E3440;
   --sissy-light-secondary-soft: #F5ECEE;
   --sissy-light-success: #2C6A48;
+  --sissy-light-success-soft: #E9F4ED;
+  --sissy-light-success-line: #C9E2D1;
   --sissy-light-danger: #A14549;
+  --sissy-light-warning: #705825;
+  --sissy-light-warning-soft: #FBF6EA;
+  --sissy-light-warning-line: #EAD9B8;
+  --sissy-light-focus: #7D3F4C;
+  --sissy-light-nav-text: #27251F;
+  --sissy-light-nav-muted: #656056;
+  --sissy-light-nav-active: #F5ECEE;
 }
 
 *,
@@ -88,25 +119,17 @@ textarea {
 
 button {
   transition:
-    color var(--sissy-motion-fast) var(--sissy-ease),
-    background-color var(--sissy-motion-fast) var(--sissy-ease),
-    border-color var(--sissy-motion-fast) var(--sissy-ease),
-    box-shadow var(--sissy-motion-fast) var(--sissy-ease),
-    transform var(--sissy-motion-fast) var(--sissy-ease),
-    translate var(--sissy-motion-fast) var(--sissy-ease),
-    scale var(--sissy-motion-fast) var(--sissy-ease);
+    color var(--sissy-motion-fast) ease,
+    background-color var(--sissy-motion-fast) ease,
+    border-color var(--sissy-motion-fast) ease,
+    box-shadow var(--sissy-motion-fast) ease,
+    transform var(--sissy-motion-fast) var(--sissy-ease);
 }
 
-button:active:not(:disabled) { scale: .98; }
-
-@media (hover: hover) and (pointer: fine) {
-  :is(.primary, .secondary, .today-button, .icon-button, .theme-toggle, .button-primary, .free-slot, .recovery-page button):hover:not(:disabled) {
-    translate: 0 -1px;
-  }
-}
+button:active:not(:disabled) { transform: scale(.98); }
 
 :focus-visible {
-  outline: 2px solid var(--sissy-dark-accent);
+  outline: 2px solid var(--sissy-dark-focus);
   outline-offset: 3px;
 }
 
@@ -126,7 +149,7 @@ button:active:not(:disabled) { scale: .98; }
 }
 
 .ui-fade-out {
-  animation: ui-fade-out var(--sissy-motion-fast) ease-in both;
+  animation: ui-fade-out var(--sissy-motion-fast) var(--sissy-ease) both;
   animation-delay: 0ms;
 }
 
@@ -139,13 +162,17 @@ button:active:not(:disabled) { scale: .98; }
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+    transition-duration: 80ms !important;
+    animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
-    translate: none !important;
-    scale: 1 !important;
   }
 
+  .ui-fade-in { animation-name: ui-opacity-in; }
+  .ui-fade-out { animation-name: ui-opacity-out; }
+  button:active:not(:disabled) { transform: none; }
   .appointment-list { scroll-snap-type: none !important; }
+
+  @keyframes ui-opacity-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ui-opacity-out { from { opacity: 1; } to { opacity: 0; } }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "agenda-sissy",
+  "name": "Sissy Hairstyle Agenda",
   "short_name": "Agenda Sissy",
-  "description": "Agenda dimostrativa per organizzare appuntamenti e clienti.",
+  "description": "Spazio riservato per gestire appuntamenti, clienti, turni e preferenze del salone.",
   "lang": "it-IT",
   "display": "standalone",
   "scope": "/",
