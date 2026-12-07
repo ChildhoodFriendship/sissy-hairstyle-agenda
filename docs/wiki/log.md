@@ -10,6 +10,12 @@ This page records documentation changes; entries are historical and do not repre
 
 ## Documentation log
 
+### 2026-12-07 — obsolete SQL handoff cleanup
+
+- Removed the byte-identical copy of the canonical client-recurrence migration and the one-off read-only client-schema preflight query from `docs/queries/`; retained the ordered migration history. The preflight query had no active repository references.
+- Removed the stale source reference to the optional-surname SQL. The project owner reports that it was applied manually and then deleted; the repository does not contain its SQL, and no live schema read-back was performed in this task.
+- Wiki validation passed; the production build and the focused daily-agenda and keyboard-scroll-region tests passed (1/1 each). Browser rendering and live database schema were not rechecked.
+
 ### 2026-12-07 — previous-day arrow optical centering
 
 - Shifted the previous-day SVG's filled path 0.4 viewBox units left to align its visual centroid with the icon center; button geometry, the next-day arrow, and date navigation are unchanged.
@@ -49,7 +55,7 @@ This page records documentation changes; entries are historical and do not repre
 
 - Activated the dashboard's consolidated visual system through four ordered component stylesheets (`dashboard.css`, `dashboard-agenda.css`, `dashboard-directory.css`, and `dashboard-overlays.css`) and documented its indigo/paper/lime direction. Updated the document title, Italian no-JavaScript message, browser theme colors, and PWA manifest colors/name/description; kept the existing `noindex` behavior.
 - The four dashboard stylesheets retain the original rule order, with 44px toast/dialog controls and full-border warning treatment. Production build passes without component-style budget warnings; the test suite reports 160/168 passing and 8 failures in schedule capacity, archived-assignee saves, current dashboard copy/state, and appointment validation assertions. Browser rendering and provider/deployment state were not checked.
-- `npm run validate-wiki` still reports one unresolved source reference in `docs/wiki/agenda/clients.md` to the absent `supabase/migrations/20261205130725_clients_optional_surname.sql`; no migration was created or applied.
+- The project owner later reported that the optional-surname SQL was applied manually and then deleted. No live schema read-back was performed in this task.
 
 ### 2026-11-30 — removed local appointment/client persistence
 
@@ -66,7 +72,7 @@ This page records documentation changes; entries are historical and do not repre
 ### 2026-11-29 — client booking-recurrence preference
 
 - Added an optional weekly or monthly booking preference to client records, with ISO weekdays (Monday = 1) or calendar days (1–31). It is informational and never creates appointments automatically. Ordinary client edits omit recurrence columns unless the preference changes.
-- The user supplied a read-only catalog result for `public.clients`: RLS is enabled, and neither recurrence column exists. Added the guarded migration `supabase/migrations/20261129170000_client_booking_recurrence.sql`; the matching `.txt` handoff is `docs/queries/client-booking-recurrence.sql.txt` for manual application. At the initial handoff, no recurrence migration had been applied. The user confirmed the earlier appointment migration targeted the intended project; the client catalog result itself did not include a project ref.
+- The user supplied a read-only catalog result for `public.clients`: RLS is enabled, and neither recurrence column exists. Added the guarded migration `supabase/migrations/20261129170000_client_booking_recurrence.sql`; its byte-identical `.txt` handoff under `docs/queries/` was later removed. At the initial handoff, no recurrence migration had been applied. The user confirmed the earlier appointment migration targeted the intended project; the client catalog result itself did not include a project ref.
 - Verification: all Supabase repository tests passed (19), all database-constraint tests passed (11), and repository constraint tests passed (5). The full dashboard spec passed 46 of 49 tests; the same three pre-existing failures remain in employee-slot display, concurrent appointment client-save, and half-hour validation. Production build, browser rendering, and live migration read-back were not run.
 - Follow-up: the first SQL Editor attempt reported PostgreSQL `42P01` for the temporary expected-constraint table. Wrapped the migration's preflight, DDL, constraint verification, comments, and temporary table lifecycle in a single `DO` block in the migration and `.txt` handoff, avoiding reliance on cross-statement transaction/session behavior. The live schema after the failed attempt has not been rechecked; no successful migration is claimed.
 
